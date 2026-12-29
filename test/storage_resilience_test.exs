@@ -62,7 +62,7 @@ defmodule Polyglot.StorageResilienceTest do
 
       # Should handle the encoding error
       result = Polyglot.Storage.store_event("room:test", event)
-      assert result == :ok or result == {:error, _}
+      assert result == :ok or match?({:error, _}, result)
     end
   end
 

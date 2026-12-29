@@ -94,7 +94,7 @@ echo ""
 # Test 5: History retrieval
 echo "Test 5: History Retrieval (with limit=100)"
 echo "---------------------------------------"
-time curl -s "$BASE_URL/apps/$APP_ID/channels/$CHANNEL/history?limit=100" > /dev/null
+time curl -s -H "X-API-Key: $API_KEY" "$BASE_URL/apps/$APP_ID/channels/$CHANNEL/history?limit=100" > /dev/null
 echo ""
 
 echo "✅ Benchmark complete!"

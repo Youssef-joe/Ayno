@@ -61,8 +61,8 @@ defmodule Polyglot.Storage do
   # Validates that all three pipeline commands (LPUSH, LTRIM, EXPIRE) succeeded
   defp validate_pipeline_responses([lpush_resp, ltrim_resp, expire_resp], channel) do
     case {lpush_resp, ltrim_resp, expire_resp} do
-      # LPUSH returns integer (list length), LTRIM returns :ok, EXPIRE returns 1 (key existed)
-      {lpush_count, :ok, expire_result}
+      # LPUSH returns integer (list length), LTRIM returns "OK", EXPIRE returns 1 (key existed)
+      {lpush_count, "OK", expire_result}
       when is_integer(lpush_count) and lpush_count > 0 and is_integer(expire_result) ->
         if expire_result == 1 do
           true
@@ -74,7 +74,7 @@ defmodule Polyglot.Storage do
           true  # Still consider it success - key might have been removed by TTL
         end
 
-      {lpush_count, :ok, {:error, expire_error}} when is_integer(lpush_count) ->
+      {lpush_count, "OK", {:error, expire_error}} when is_integer(lpush_count) ->
         Logger.error("Redis EXPIRE command failed: #{inspect(expire_error)}")
         false
 

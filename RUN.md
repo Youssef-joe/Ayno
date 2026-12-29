@@ -66,7 +66,8 @@ Response:
 
 ### Get Channel History
 ```bash
-curl http://localhost:4000/apps/demo-app/channels/room:test/history
+curl http://localhost:4000/apps/demo-app/channels/room:test/history \
+  -H "X-API-Key: demo-app-local-key"
 ```
 
 Response:

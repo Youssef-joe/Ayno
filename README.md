@@ -71,7 +71,8 @@ curl -X POST http://localhost:4000/apps/demo-app/channels/room:test/publish \
   -d '{"type": "message", "data": {"text": "Hello World"}}'
 
 # Get history
-curl http://localhost:4000/apps/demo-app/channels/room:test/history
+curl http://localhost:4000/apps/demo-app/channels/room:test/history \
+  -H "X-API-Key: demo-app-local-key"
 ```
 
 ## API
@@ -82,7 +83,7 @@ curl http://localhost:4000/apps/demo-app/channels/room:test/history
 import { Socket } from "phoenix";
 
 const socket = new Socket("ws://localhost:4000/socket", {
-  params: { app_id: "your-app", token: "valid_token_user123" }
+  params: { app_id: "your-app", token: tokenFromYourBackend }
 });
 
 socket.connect();
@@ -101,7 +102,14 @@ curl -X POST /apps/{app_id}/channels/{channel}/publish \
   -d '{"type": "message", "data": {"text": "Hello"}}'
 
 # History
-curl /apps/{app_id}/channels/{channel}/history
+curl /apps/{app_id}/channels/{channel}/history \
+  -H "X-API-Key: <postgres-backed-api-key>"
+
+# Issue a signed user token (from your backend, never the browser)
+curl -X POST /apps/{app_id}/tokens \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: <postgres-backed-api-key>" \
+  -d '{"user_id": "user123"}'
 ```
 
 ## Client SDKs

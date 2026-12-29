@@ -26,7 +26,6 @@ defmodule Polyglot.Gateway.Router do
     end
   end
 
-  @processor_url System.get_env("GO_PROCESSOR_URL", "http://localhost:8080")
   @processor_timeout 5000
 
   # Publish event to channel
@@ -55,19 +54,39 @@ defmodule Polyglot.Gateway.Router do
   get "/apps/:app_id/channels/:channel/history" do
     Logger.info("History request - app: #{app_id}, channel: #{channel}")
 
-    limit = String.to_integer(conn.params["limit"] || "100")
-    limit = min(limit, 1000)  # Cap at 1000 events
+    with {:auth, :ok} <- {:auth, Polyglot.Auth.verify_app_key(conn, app_id)},
+         {:limit, {limit, ""}} when limit > 0 <-
+           {:limit, Integer.parse(conn.params["limit"] || "100")} do
+      events = Polyglot.Storage.get_history(history_topic(app_id, channel), min(limit, 1000))
 
-    events = Polyglot.Storage.get_history(channel, limit)
+      conn
+      |> put_resp_content_type("application/json")
+      |> send_resp(200, Jason.encode!(%{
+        app_id: app_id,
+        channel: channel,
+        count: length(events),
+        events: events
+      }))
+    else
+      {:auth, _} -> send_error(conn, 401, "Unauthorized")
+      {:limit, _} -> send_error(conn, 400, "'limit' must be a positive integer")
+    end
+  end
 
-    conn
-    |> put_resp_content_type("application/json")
-    |> send_resp(200, Jason.encode!(%{
-      app_id: app_id,
-      channel: channel,
-      count: length(events),
-      events: events
-    }))
+  # Issue a signed user token. Called by the app's backend with its API key.
+  post "/apps/:app_id/tokens" do
+    with {:auth, :ok} <- {:auth, Polyglot.Auth.verify_app_key(conn, app_id)},
+         {:user, %{"user_id" => user_id}} when is_binary(user_id) and user_id != "" <-
+           {:user, conn.body_params},
+         {:ok, token} <- Polyglot.Auth.generate_token(user_id, app_id) do
+      conn
+      |> put_resp_content_type("application/json")
+      |> send_resp(200, Jason.encode!(%{token: token}))
+    else
+      {:auth, _} -> send_error(conn, 401, "Unauthorized")
+      {:user, _} -> send_error(conn, 400, "'user_id' must be a non-empty string")
+      {:error, _} -> send_error(conn, 503, "Could not create a session")
+    end
   end
 
   # Serve static test file
@@ -114,7 +133,7 @@ defmodule Polyglot.Gateway.Router do
 
   # Proxy processor health check (to avoid CORS issues)
   get "/processor-health" do
-    case HTTPoison.get("#{@processor_url}/health", [], timeout: 2000) do
+    case HTTPoison.get("#{processor_url()}/health", [], timeout: 2000) do
       {:ok, %HTTPoison.Response{status_code: 200, body: body}} ->
         conn
         |> put_resp_content_type("application/json")
@@ -165,11 +184,16 @@ defmodule Polyglot.Gateway.Router do
 
   # Private helpers
 
+  defp processor_url, do: System.get_env("GO_PROCESSOR_URL", "http://localhost:8080")
+
+  # History is keyed per app so tenants can reuse channel names safely
+  defp history_topic(app_id, channel), do: "#{app_id}:#{channel}"
+
   defp handle_publish(conn, app_id, channel, data) do
     event = build_event(app_id, channel, data, conn)
 
     # Store event
-    Polyglot.Storage.store_event(channel, event)
+    Polyglot.Storage.store_event(history_topic(app_id, channel), event)
 
     # Send to Go processor asynchronously (don't block on success/failure)
     Task.start(fn -> forward_to_processor(event) end)
@@ -215,7 +239,7 @@ defmodule Polyglot.Gateway.Router do
   defp forward_to_processor(event) do
     try do
       HTTPoison.post(
-        "#{@processor_url}/process",
+        "#{processor_url()}/process",
         Jason.encode!(event),
         [{"Content-Type", "application/json"}],
         timeout: @processor_timeout

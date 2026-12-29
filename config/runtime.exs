@@ -1,5 +1,7 @@
 import Config
 
+# Evaluated at boot, so releases read the real environment instead of build-time values.
+
 # Load environment variables
 if Code.ensure_loaded?(Dotenvy) do
   Dotenvy.source!(["#{config_env()}.env", ".env"])
@@ -9,9 +11,6 @@ end
 secret_key_base =
   System.get_env("SECRET_KEY_BASE") || (config_env() == :prod && raise("SECRET_KEY_BASE not set")) ||
     "dev-secret-key"
-
-redis_host = System.get_env("REDIS_HOST", "localhost")
-redis_port = System.get_env("REDIS_PORT", "6379") |> String.to_integer()
 
 jwt_secret =
   System.get_env("JWT_SECRET") || (config_env() == :prod && raise("JWT_SECRET not set")) ||
@@ -50,6 +49,7 @@ config :polyglot, Polyglot.Repo,
 config :polyglot, ecto_repos: [Polyglot.Repo]
 
 config :polyglot, Polyglot.Gateway.Endpoint,
+  pubsub_server: Polyglot.PubSub,
   http: [port: app_port],
   server: true,
   secret_key_base: secret_key_base,
@@ -61,24 +61,16 @@ config :polyglot, Polyglot.Gateway.Endpoint,
     max_age: 3600
   ]
 
-# Distributed PubSub with Redis for scaling across multiple nodes
-config :phoenix, :pubsub,
-  name: Polyglot.PubSub,
-  adapter: Phoenix.PubSub.Redis,
-  host: redis_host,
-  port: redis_port,
-  database: System.get_env("REDIS_DB", "0") |> String.to_integer()
-
 config :phoenix, :json_library, Jason
 
 # Logging
 config :logger, level: String.to_atom(System.get_env("LOG_LEVEL", "info"))
 
-# JWT Configuration
-config :joken,
-  default_signer: jwt_secret
-
 config :polyglot, :auth,
+  jwt_secret: jwt_secret,
+  # Accepts "valid_token_<user>" and connections without a token. Never enable in production.
+  allow_dev_auth:
+    parse_bool.("ALLOW_DEV_AUTH", if(app_env == :prod, do: "false", else: "true")),
   require_tenant_config:
     parse_bool.("AUTH_REQUIRE_TENANT_CONFIG", if(app_env == :prod, do: "true", else: "false")),
   require_user_records:

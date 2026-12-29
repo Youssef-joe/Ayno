@@ -5,10 +5,6 @@ defmodule Polyglot.GRPCClient do
 
   require Logger
 
-  @grpc_host System.get_env("GO_PROCESSOR_GRPC_HOST", "localhost")
-  @grpc_port String.to_integer(System.get_env("GO_PROCESSOR_GRPC_PORT", "9090"))
-  @http_url System.get_env("GO_PROCESSOR_URL", "http://localhost:8080")
-  @use_grpc System.get_env("USE_GRPC", "true") == "true"
   @timeout 5000
   @retry_count 3
 
@@ -26,7 +22,7 @@ defmodule Polyglot.GRPCClient do
         {:ok, response.status}
       {:error, _reason} ->
         # Fall back to HTTP health check
-        case HTTPoison.get("#{@http_url}/health", [], timeout: @timeout) do
+        case HTTPoison.get("#{http_url()}/health", [], timeout: @timeout) do
           {:ok, %HTTPoison.Response{status_code: 200, body: body}} ->
             case Jason.decode(body) do
               {:ok, %{"status" => status}} -> {:ok, status}
@@ -40,8 +36,14 @@ defmodule Polyglot.GRPCClient do
 
   # Private
 
+  # Read at runtime: releases are built without the deployment's environment
+  defp grpc_host, do: System.get_env("GO_PROCESSOR_GRPC_HOST", "localhost")
+  defp grpc_port, do: System.get_env("GO_PROCESSOR_GRPC_PORT", "9090")
+  defp http_url, do: System.get_env("GO_PROCESSOR_URL", "http://localhost:8080")
+  defp use_grpc?, do: System.get_env("USE_GRPC", "true") == "true"
+
   defp call_processor(:process, event) do
-    if @use_grpc do
+    if use_grpc?() do
       try_grpc_process(event)
     else
       http_process(event)
@@ -49,7 +51,7 @@ defmodule Polyglot.GRPCClient do
   end
 
   defp call_processor(:batch, events) do
-    if @use_grpc do
+    if use_grpc?() do
       try_grpc_batch(events)
     else
       http_batch(events)
@@ -112,7 +114,7 @@ defmodule Polyglot.GRPCClient do
 
   defp http_process(event) do
     try do
-      url = "#{@http_url}/process"
+      url = "#{http_url()}/process"
       headers = [{"Content-Type", "application/json"}]
       body = Jason.encode!(event)
 
@@ -144,7 +146,7 @@ defmodule Polyglot.GRPCClient do
 
   defp http_batch(events) do
     try do
-      url = "#{@http_url}/process-batch"
+      url = "#{http_url()}/process-batch"
       headers = [{"Content-Type", "application/json"}]
       body = Jason.encode!(%{events: events})
 
@@ -195,7 +197,7 @@ defmodule Polyglot.GRPCClient do
   end
 
   defp get_channel do
-    case GRPC.Stub.connect("#{@grpc_host}:#{@grpc_port}") do
+    case GRPC.Stub.connect("#{grpc_host()}:#{grpc_port()}") do
       {:ok, channel} ->
         {:ok, channel}
 

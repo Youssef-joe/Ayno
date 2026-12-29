@@ -110,7 +110,7 @@ defmodule Polyglot.AuthEdgeCasesTest do
     test "generates valid token structure" do
       {:ok, token} = Polyglot.Auth.generate_token("user123", "test-app")
       assert is_binary(token)
-      assert String.starts_with?(token, "dev.")
+      assert {:ok, _} = Polyglot.Auth.verify_token(token, "test-app")
     end
 
     test "generates unique tokens" do
@@ -143,16 +143,12 @@ defmodule Polyglot.AuthEdgeCasesTest do
     test "generates token with special characters in user_id" do
       {:ok, token} = Polyglot.Auth.generate_token("user@123#456", "test-app")
       assert is_binary(token)
-      assert String.starts_with?(token, "dev.")
+      assert {:ok, _} = Polyglot.Auth.verify_token(token, "test-app")
     end
 
     test "token format is consistent" do
       {:ok, token1} = Polyglot.Auth.generate_token("user123", "app1")
       {:ok, token2} = Polyglot.Auth.generate_token("user456", "app2")
-
-      # Both should start with "dev."
-      assert String.starts_with?(token1, "dev.")
-      assert String.starts_with?(token2, "dev.")
 
       # Both should have 3 parts separated by dots
       parts1 = String.split(token1, ".")

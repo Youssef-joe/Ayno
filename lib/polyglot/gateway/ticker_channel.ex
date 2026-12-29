@@ -7,6 +7,10 @@ defmodule Polyglot.Gateway.TickerChannel do
     {:ok, socket}
   end
 
+  def handle_in("publish", _payload, socket) do
+    {:reply, {:error, %{reason: "read_only"}}, socket}
+  end
+
   def handle_info({:event, event}, socket) do
     push(socket, "event", event)
     {:noreply, socket}
