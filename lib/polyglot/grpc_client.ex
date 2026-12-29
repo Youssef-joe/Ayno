@@ -1,7 +1,6 @@
 defmodule Polyglot.GRPCClient do
   @moduledoc """
   gRPC client for processor communication with intelligent fallback to HTTP.
-  Provides 5x throughput improvement over HTTP with graceful degradation.
   """
 
   require Logger

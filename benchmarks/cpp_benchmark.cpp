@@ -10,7 +10,7 @@ private:
     
 public:
     void run_benchmark(int iterations = 100000) {
-        std::cout << "Running C++ ultra-low latency benchmark..." << std::endl;
+        std::cout << "Running C++ placeholder benchmark..." << std::endl;
         
         latencies.reserve(iterations);
         

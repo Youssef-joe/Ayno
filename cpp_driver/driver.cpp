@@ -11,7 +11,7 @@ public:
     void process_event(const std::string& event_data) {
         start_time = std::chrono::high_resolution_clock::now();
         
-        // Ultra-low latency processing
+        // Placeholder: sleeps, does no processing
         // Simulate binary protocol handling, hardware optimization
         std::this_thread::sleep_for(std::chrono::microseconds(100));
         

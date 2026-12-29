@@ -1,7 +1,7 @@
 defmodule Polyglot.ProcessorClient do
   @moduledoc """
   Unified processor client with intelligent routing:
-  - Primary: gRPC (5x faster, binary protocol)
+  - Primary: gRPC (binary protocol)
   - Fallback: HTTP (compatibility)
   - Circuit breaker for fault tolerance
   - Automatic retry logic

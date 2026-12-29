@@ -4,11 +4,13 @@ A multi-tenant realtime platform built with Elixir Phoenix, supporting WebSocket
 
 [![npm version](https://badge.fury.io/js/polyglot-realtime-client.svg)](https://badge.fury.io/js/polyglot-realtime-client)
 
+> **Status: prototype.** Not ready for production, and no published performance numbers yet.
+
 ## Architecture
 
 - **Elixir Gateway**: Phoenix WebSocket/HTTP server with multi-tenant channels
 - **Go Processor**: Event processing and analytics (HTTP on port 8080)
-- **C++ Driver**: Ultra-low latency processing (optional)
+- **C++ Driver**: Placeholder that sleeps instead of processing; to be removed
 - **Storage**: Postgres for tenant/API/user records, Redis for sessions/ephemeral state, optional ClickHouse analytics sink in Go processor
 
 ## Quick Start

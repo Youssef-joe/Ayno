@@ -7,7 +7,7 @@ echo "=== Quick Benchmark (Components Only) ==="
 make all
 
 # C++ benchmark (standalone)
-echo "=== C++ Ultra-Low Latency ==="
+echo "=== C++ Placeholder ==="
 cd benchmarks && g++ -std=c++17 -O3 -o cpp_benchmark cpp_benchmark.cpp && ./cpp_benchmark
 cd ..
 

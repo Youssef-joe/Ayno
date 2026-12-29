@@ -32,7 +32,7 @@ cd benchmarks && go run latency_test.go
 cd ..
 
 # Run C++ benchmark
-echo "=== C++ Ultra-Low Latency Test ==="
+echo "=== C++ Placeholder Test ==="
 cd benchmarks && g++ -std=c++17 -O3 -o cpp_benchmark cpp_benchmark.cpp && ./cpp_benchmark
 cd ..
 

@@ -1,20 +1,16 @@
-# Phase 2: Enterprise Upgrades
+# Phase 2 Upgrades
 
 **Status:** Implemented  
 **Date:** November 17, 2025
 
 ## What's Been Added
 
-### 1. gRPC Support (5x throughput improvement)
+### 1. gRPC Support
 ```
 Proto definitions for high-performance RPC
 Go gRPC server on port 9090 (running alongside HTTP on 8080)
 Elixir gRPC client framework (with HTTP fallback)
 Binary protocol support (replacing JSON)
-
-Expected improvement:
-  Before: 11,000 req/s (sequential)
-  After:  60,000+ req/s (with batching)
 ```
 
 **How to use:**
@@ -95,19 +91,7 @@ Polyglot.ProcessorClient
 
 ## Performance Impact
 
-### Current Metrics (After Phase 2 prep)
-```
-Sequential:     11,000 req/s (HTTP)
-Concurrent:     25,000 req/s (HTTP)
-P95 latency:    47ms (HTTP)
-```
-
-### Expected After gRPC Activation
-```
-Sequential:     60,000+ req/s (gRPC + batching)
-Concurrent:     100,000+ req/s (gRPC + batching)
-P95 latency:    10ms (gRPC)
-```
+No reproducible measurements exist yet for HTTP or gRPC.
 
 ### Failover Behavior
 ```
@@ -244,8 +228,7 @@ After Phase 2 gRPC activation, next improvements:
 
 ```
 1. C++ Native Module
-   ├─ Ticker event processing (< 1ms latency)
-   ├─ Ultra-low overhead
+   ├─ Ticker event processing
    └─ Custom memory management
 
 2. WebSocket Multiplexing
@@ -259,8 +242,6 @@ After Phase 2 gRPC activation, next improvements:
    ├─ NUMA awareness
    └─ Memory pooling
 ```
-
-Expected result: 100k+ events/sec with < 1ms latency
 
 ---
 
@@ -308,7 +289,7 @@ curl http://localhost:4000/ready
 Processor error rate (should decrease with circuit breaker)
 Failover recovery time (target: 30-60 seconds)
 /ready endpoint status (200 = healthy, 503 = degraded)
-gRPC latency vs HTTP (should be 2-3x faster)
+gRPC latency vs HTTP
 Circuit breaker trips (should be rare in production)
 ```
 
@@ -316,11 +297,11 @@ Circuit breaker trips (should be rare in production)
 
 ## Conclusion
 
-Phase 2 adds **enterprise-grade reliability** with:
+Phase 2 adds:
 - Graceful degradation
 - Automatic failover
 - Orchestration support
 - Foundation for gRPC migration
 - Distributed state management
 
-**Next:** Activate gRPC code generation and benchmarkfor 5x throughput improvement.
+**Next:** Activate gRPC code generation and measure it against HTTP.

@@ -1,7 +1,7 @@
 # Polyglot Deployment Guide
 
 **Last Updated:** November 17, 2025  
-**Status:** Production-Ready (Phase 1 + Phase 2)
+**Status:** Prototype, not ready for production
 
 ---
 
@@ -637,7 +637,7 @@ kubectl rollout undo deployment/polyglot-api -n polyglot
 
 1. **Phase 2 Activation** (1-2 weeks)
    - Enable gRPC code generation
-   - Benchmark for 5x improvement
+   - Measure gRPC against HTTP
    - Deploy to production
 
 2. **Phase 3** (4-8 weeks)
@@ -654,7 +654,6 @@ kubectl rollout undo deployment/polyglot-api -n polyglot
 
 ## Support
 
-- **Docs:** See BENCHMARKS.md, PERFORMANCE_SUMMARY.md
 - **Issues:** Check logs with `docker logs`
 - **Performance:** Run ./benchmark_http.sh
 - **Testing:** Use ./stress_test.sh
