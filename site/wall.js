@@ -41,7 +41,9 @@ const toLamp = async m => { const id = ++lampRun, seq = chars(m.toUpperCase()).f
 
 // The channel. BroadcastChannel carries it to other windows of this page for real.
 const field = $('#say'), radio = 'BroadcastChannel' in window ? new BroadcastChannel('ayno-wall') : null; let idle = 0;
-const receive = m => { toBoard(m); toDots(m); toPhone(m); toLabel(m); clearTimeout(idle); idle = setTimeout(() => { toPrinter(m.trim()); if (m.trim()) { buzz(); toLamp(m); } }, 750); };
+const receive = m => { toBoard(m); toDots(m); toPhone(m); toLabel(m); clearTimeout(idle); idle = setTimeout(() => { toPrinter(m.trim()); if (m.trim()) { buzz(); toLamp(m); flipMark(); } }, 750); };
+const PAIRS = [['#2447ff', '#ff4b2e'], ['#ff4b2e', '#141414'], ['#141414', '#2447ff']]; let pair = 0;
+const flipMark = () => { const m = $('.mark'); pair = (pair + 1) % PAIRS.length; m.querySelector('.t').style.fill = PAIRS[pair][0]; m.querySelector('.b').style.fill = PAIRS[pair][1]; if (!still) m.animate([{transform: 'perspective(200px) rotateX(-80deg)'}, {transform: 'none'}], {duration: 260, easing: 'ease-out'}); };
 const say = m => { receive(m); radio?.postMessage(m); };
 let auto = true; const stop = () => auto = false;
 field.addEventListener('input', () => { stop(); say(field.value); tick(2400, .03); });

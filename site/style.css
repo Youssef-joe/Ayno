@@ -21,8 +21,8 @@ pre{overflow-x:auto;padding:18px;border-radius:10px;background:var(--deep);color
 
 .top{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line);padding:0 max(5vw,20px)}
 .top .in{display:flex;align-items:center;gap:24px;min-height:68px}
-.brand{display:flex;align-items:center;gap:6px;font-size:24px;font-weight:700;text-decoration:none;margin-right:auto}
-.brand img{width:44px;height:44px;object-fit:contain}
+.brand{display:flex;align-items:center;gap:11px;font-size:27px;font-weight:800;letter-spacing:-.04em;text-decoration:none;margin-right:auto}
+.mark{width:40px;height:40px;overflow:visible}.mark path{transition:fill .18s}
 .top nav{display:flex;gap:22px}.top nav a{padding:10px 0;text-decoration:none;font-weight:500}.top nav a:hover{text-decoration:underline}
 
 .stage{padding:clamp(20px,3vh,36px) max(2.2vw,16px) 0}
