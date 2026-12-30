@@ -118,4 +118,4 @@ mix test
 
 ## License
 
-MIT
+[MIT](LICENSE)
