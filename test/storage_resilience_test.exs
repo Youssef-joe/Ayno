@@ -10,7 +10,7 @@ defmodule Polyglot.StorageResilienceTest do
 
   describe "store_event/2" do
     test "stores event in Redis when available" do
-      channel = "room:test-redis-#{System.unique_integer([:positive])}"
+      channel = "room:test-redis-#{:rand.uniform(1_000_000_000_000)}"
 
       event = %{
         id: "evt_001",
@@ -28,7 +28,7 @@ defmodule Polyglot.StorageResilienceTest do
     end
 
     test "falls back to ETS when Redis fails" do
-      channel = "room:test-ets-#{System.unique_integer([:positive])}"
+      channel = "room:test-ets-#{:rand.uniform(1_000_000_000_000)}"
 
       event = %{
         id: "evt_002",
@@ -68,7 +68,7 @@ defmodule Polyglot.StorageResilienceTest do
 
   describe "get_history/2" do
     test "retrieves history with limit" do
-      channel = "room:history-test-#{System.unique_integer([:positive])}"
+      channel = "room:history-test-#{:rand.uniform(1_000_000_000_000)}"
 
       # Store multiple events
       Enum.each(1..5, fn i ->
@@ -89,21 +89,21 @@ defmodule Polyglot.StorageResilienceTest do
     end
 
     test "respects maximum limit of 1000" do
-      channel = "room:max-limit-#{System.unique_integer([:positive])}"
+      channel = "room:max-limit-#{:rand.uniform(1_000_000_000_000)}"
 
       history = Polyglot.Storage.get_history(channel, 5000)
       assert is_list(history)
     end
 
     test "handles empty history gracefully" do
-      channel = "room:empty-#{System.unique_integer([:positive])}"
+      channel = "room:empty-#{:rand.uniform(1_000_000_000_000)}"
 
       history = Polyglot.Storage.get_history(channel, 100)
       assert history == [] or is_list(history)
     end
 
     test "falls back to ETS when Redis is unavailable" do
-      channel = "room:fallback-#{System.unique_integer([:positive])}"
+      channel = "room:fallback-#{:rand.uniform(1_000_000_000_000)}"
 
       event = %{
         id: "evt_fallback",
@@ -124,7 +124,7 @@ defmodule Polyglot.StorageResilienceTest do
   describe "decode_event/1 private function behavior" do
     test "handles invalid JSON gracefully" do
       # This tests the rescue clause implicitly via ETS fallback
-      channel = "room:decode-test-#{System.unique_integer([:positive])}"
+      channel = "room:decode-test-#{:rand.uniform(1_000_000_000_000)}"
 
       event = %{
         id: "evt_decode",
@@ -144,7 +144,7 @@ defmodule Polyglot.StorageResilienceTest do
   describe "Redis pipeline validation" do
     test "validates pipeline responses correctly" do
       # This is an integration test that exercises the pipeline validation
-      channel = "room:pipeline-test-#{System.unique_integer([:positive])}"
+      channel = "room:pipeline-test-#{:rand.uniform(1_000_000_000_000)}"
 
       event = %{
         id: "evt_pipeline",
@@ -164,7 +164,7 @@ defmodule Polyglot.StorageResilienceTest do
 
     test "handles partial pipeline failures" do
       # If any command in the pipeline fails, should fall back to ETS
-      channel = "room:partial-fail-#{System.unique_integer([:positive])}"
+      channel = "room:partial-fail-#{:rand.uniform(1_000_000_000_000)}"
 
       event = %{
         id: "evt_partial",
@@ -181,7 +181,7 @@ defmodule Polyglot.StorageResilienceTest do
 
   describe "concurrent storage operations" do
     test "handles concurrent writes safely" do
-      channel = "room:concurrent-#{System.unique_integer([:positive])}"
+      channel = "room:concurrent-#{:rand.uniform(1_000_000_000_000)}"
 
       # Create multiple tasks that store events concurrently
       tasks =
@@ -208,7 +208,7 @@ defmodule Polyglot.StorageResilienceTest do
     end
 
     test "handles concurrent reads and writes" do
-      channel = "room:rw-concurrent-#{System.unique_integer([:positive])}"
+      channel = "room:rw-concurrent-#{:rand.uniform(1_000_000_000_000)}"
 
       # Spawn reader and writer tasks
       writer_task =
@@ -244,7 +244,7 @@ defmodule Polyglot.StorageResilienceTest do
 
   describe "event lifecycle" do
     test "events are stored and retrieved in correct order" do
-      channel = "room:order-test-#{System.unique_integer([:positive])}"
+      channel = "room:order-test-#{:rand.uniform(1_000_000_000_000)}"
 
       # Store events in sequence
       Enum.each(1..3, fn i ->
@@ -269,7 +269,7 @@ defmodule Polyglot.StorageResilienceTest do
     end
 
     test "respects TTL configuration" do
-      channel = "room:ttl-test-#{System.unique_integer([:positive])}"
+      channel = "room:ttl-test-#{:rand.uniform(1_000_000_000_000)}"
 
       event = %{
         id: "evt_ttl",

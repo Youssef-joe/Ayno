@@ -4,7 +4,7 @@ defmodule Polyglot.Auth do
   @token_ttl 3600
   @legacy_token_prefix "valid_token_"
 
-  def verify_token(token, app_id) when is_binary(token) and is_binary(app_id) do
+  def verify_token(token, app_id) when is_binary(token) and is_binary(app_id) and app_id != "" do
     case decode_token(token, app_id) do
       {:ok, claims} ->
         user_id = claims["sub"]
@@ -35,7 +35,7 @@ defmodule Polyglot.Auth do
     {:error, :invalid_token}
   end
 
-  def verify_app_key(conn, app_id) when is_binary(app_id) do
+  def verify_app_key(conn, app_id) when is_binary(app_id) and app_id != "" do
     case maybe_validate_tenant(app_id) do
       :ok ->
         case Plug.Conn.get_req_header(conn, "x-api-key") do
@@ -69,7 +69,8 @@ defmodule Polyglot.Auth do
     {:error, :unauthorized}
   end
 
-  def generate_token(user_id, app_id) when is_binary(user_id) and is_binary(app_id) do
+  def generate_token(user_id, app_id)
+      when is_binary(user_id) and user_id != "" and is_binary(app_id) and app_id != "" do
     session_id = "sess_" <> Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
     now = System.system_time(:second)
 

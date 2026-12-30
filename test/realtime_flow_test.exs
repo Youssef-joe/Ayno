@@ -11,7 +11,7 @@ defmodule Polyglot.RealtimeFlowTest do
     Application.put_env(:polyglot, :auth, Keyword.put(original, :allow_dev_auth, false))
     on_exit(fn -> Application.put_env(:polyglot, :auth, original) end)
 
-    suffix = System.unique_integer([:positive])
+    suffix = :rand.uniform(1_000_000_000_000)
     %{app: "app-#{suffix}", other_app: "other-#{suffix}"}
   end
 

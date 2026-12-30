@@ -213,7 +213,7 @@ defmodule Polyglot.Gateway.Router do
 
   defp build_event(app_id, channel, data, conn) do
     %{
-      id: "evt_#{System.unique_integer([:positive])}",
+      id: "evt_#{Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)}",
       app_id: app_id,
       channel: channel,
       type: data["type"],

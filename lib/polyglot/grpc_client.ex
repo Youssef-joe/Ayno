@@ -71,11 +71,11 @@ defmodule Polyglot.GRPCClient do
 
       {:error, reason} ->
         if attempt < @retry_count do
-          Logger.warn("gRPC failed (attempt #{attempt}/#{@retry_count}): #{inspect(reason)}")
+          Logger.warning("gRPC failed (attempt #{attempt}/#{@retry_count}): #{inspect(reason)}")
           Process.sleep(100 * attempt)
           try_grpc_process(event, attempt + 1)
         else
-          Logger.warn("gRPC failed after #{@retry_count} attempts, falling back to HTTP")
+          Logger.warning("gRPC failed after #{@retry_count} attempts, falling back to HTTP")
           http_process(event)
         end
     end
@@ -96,11 +96,11 @@ defmodule Polyglot.GRPCClient do
 
       {:error, reason} ->
         if attempt < @retry_count do
-          Logger.warn("gRPC batch failed (attempt #{attempt}/#{@retry_count}): #{inspect(reason)}")
+          Logger.warning("gRPC batch failed (attempt #{attempt}/#{@retry_count}): #{inspect(reason)}")
           Process.sleep(100 * attempt)
           try_grpc_batch(events, attempt + 1)
         else
-          Logger.warn("gRPC batch failed after #{@retry_count} attempts, falling back to HTTP")
+          Logger.warning("gRPC batch failed after #{@retry_count} attempts, falling back to HTTP")
           http_batch(events)
         end
     end

@@ -46,8 +46,6 @@ config :polyglot, Polyglot.Repo,
   pool_size: String.to_integer(System.get_env("DB_POOL_SIZE", "10")),
   ssl: System.get_env("DB_SSL", "false") |> String.to_atom()
 
-config :polyglot, ecto_repos: [Polyglot.Repo]
-
 config :polyglot, Polyglot.Gateway.Endpoint,
   pubsub_server: Polyglot.PubSub,
   http: [port: app_port],
@@ -60,8 +58,6 @@ config :polyglot, Polyglot.Gateway.Endpoint,
     credentials: true,
     max_age: 3600
   ]
-
-config :phoenix, :json_library, Jason
 
 # Logging
 config :logger, level: String.to_atom(System.get_env("LOG_LEVEL", "info"))

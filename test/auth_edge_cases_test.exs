@@ -203,10 +203,10 @@ defmodule Polyglot.AuthEdgeCasesTest do
 
   describe "app_id validation" do
     test "validates app_id format in verify_app_key" do
-      # Valid app_ids should work
+      # A key only works for the app it belongs to
       conn = %Plug.Conn{req_headers: [{"x-api-key", "valid_key_test-app"}]}
-      result = Polyglot.Auth.verify_app_key(conn, "test-app")
-      assert match?({:error, :unauthorized}, result)
+      assert :ok = Polyglot.Auth.verify_app_key(conn, "test-app")
+      assert {:error, :unauthorized} = Polyglot.Auth.verify_app_key(conn, "other-app")
     end
 
     test "handles numeric app_ids" do
