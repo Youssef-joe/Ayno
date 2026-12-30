@@ -51,11 +51,11 @@ type PublishPayload struct {
 }
 
 const (
-	elixirURL     = "http://localhost:4000"
-	pollInterval  = 300 * time.Millisecond
-	writeWait     = 10 * time.Second
-	pongWait      = 60 * time.Second
-	pingInterval  = (pongWait * 9) / 10
+	elixirURL      = "http://localhost:4000"
+	pollInterval   = 300 * time.Millisecond
+	writeWait      = 10 * time.Second
+	pongWait       = 60 * time.Second
+	pingInterval   = (pongWait * 9) / 10
 	maxMessageSize = 512 * 1024
 )
 

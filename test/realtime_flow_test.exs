@@ -63,6 +63,16 @@ defmodule Polyglot.RealtimeFlowTest do
     assert request(:get, app, "/channels/room:lobby/history", nil, []).status == 401
   end
 
+  test "malformed JSON gets a JSON 400", %{app: app} do
+    conn =
+      Plug.Test.conn(:post, "/apps/#{app}/channels/room:lobby/publish", "{oops")
+      |> Plug.Conn.put_req_header("content-type", "application/json")
+
+    assert_raise Plug.Parsers.ParseError, fn -> @endpoint.call(conn, @endpoint.init([])) end
+    assert_received {_, {400, _headers, body}}
+    assert Jason.decode!(body) == %{"error" => "Bad Request"}
+  end
+
   test "missing, unsigned, tampered and cross-app tokens are refused",
        %{app: app, other_app: other} do
     [header, claims, _signature] = String.split(token(app, "alice"), ".")

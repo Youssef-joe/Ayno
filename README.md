@@ -1,65 +1,37 @@
-# Polyglot Realtime Engine
+# Ayno
 
-A multi-tenant realtime platform built with Elixir Phoenix, supporting WebSocket and HTTP APIs for chat, trading, gaming, and any realtime application.
+A self-hosted, multi-tenant realtime server built with Elixir and Phoenix. Your backend publishes over HTTP; browsers and services receive over WebSocket. The code still uses its earlier name, Polyglot.
 
-[![npm version](https://badge.fury.io/js/polyglot-realtime-client.svg)](https://badge.fury.io/js/polyglot-realtime-client)
+The landing page and full documentation are in [`site/`](site/). Open `site/index.html` in a browser; there is no build step.
 
-> **Status: prototype.** Not ready for production, and no published performance numbers yet.
+> **Status: prototype.** Not ready for production, no published performance numbers, one server only, and no rate limiting yet.
 
 ## Architecture
 
 - **Elixir Gateway**: Phoenix WebSocket/HTTP server with multi-tenant channels
 - **Go Processor**: Event processing and analytics (HTTP on port 8080)
+- **gRPC to the processor**: Not working yet; the gateway uses HTTP
 - **C++ Driver**: Placeholder that sleeps instead of processing; to be removed
 - **Storage**: Postgres for tenant/API/user records, Redis for sessions/ephemeral state, optional ClickHouse analytics sink in Go processor
 
 ## Quick Start
 
-### Using Docker (Recommended)
+You need Elixir 1.17+, with PostgreSQL and Redis running.
 
+1. Start the server:
 ```bash
-docker-compose up --build
+export DB_USER=your_postgres_user        # must be able to create databases
+export DB_PASSWORD=your_postgres_password
+mix setup        # dependencies, tables and a demo app
+mix phx.server   # http://localhost:4000
 ```
 
-This starts:
-- Nginx load balancer on `http://localhost`
-- Elixir server on `localhost:4000` (internal)
-- Go processor on `localhost:8080` (internal)
-- PostgreSQL on `localhost:5432` (internal)
-- Redis on `localhost:6379` (internal)
-
-### Scaling
-
-Scale services with Docker Compose:
+2. Optional, start the Go processor in another terminal. Without it `/ready` returns 503:
 ```bash
-# Scale Elixir servers
-docker-compose up --scale polyglot=3
-
-# Scale Go processors
-docker-compose up --scale go-processor=2
+cd go_processor && go build -o processor . && ./processor
 ```
 
-The load balancer automatically distributes traffic.
-
-### Manual Setup
-
-1. Build components:
-```bash
-make all  # or manually: cd go_processor && go build -o processor .
-```
-
-2. Start services:
-```bash
-# Terminal 1: Go Processor
-cd go_processor && ./processor
-
-# Terminal 2: Elixir Gateway
-mix deps.get
-mix ecto.setup
-mix phx.server
-```
-
-3. Test:
+3. Try it:
 ```bash
 # Health check
 curl http://localhost:4000/health
@@ -112,12 +84,13 @@ curl -X POST /apps/{app_id}/tokens \
   -d '{"user_id": "user123"}'
 ```
 
-## Client SDKs
+## Clients
 
-- **JavaScript/TypeScript**: [polyglot-realtime-client on npm](https://www.npmjs.com/package/polyglot-realtime-client)
-  ```bash
-  npm install polyglot-realtime-client ws
-  ```
+Use the official [`phoenix`](https://www.npmjs.com/package/phoenix) package, as shown above. The older `polyglot-realtime-client` package does not work with this server: it sends credentials in a way the server does not read.
+
+## Docker
+
+The Compose setup is not ready: the image does not run database migrations. Running several gateways behind a load balancer does not work either, because events are not shared between servers.
 
 ## Examples
 

@@ -22,7 +22,7 @@ mix phx.server     # http://localhost:4000</pre><p>Check that it is up:</p><pre>
 <h3>Development shortcuts</h3><p>Outside production, Ayno also accepts connections without a token, tokens written as <code>valid_token_&lt;user&gt;</code>, and API keys written as <code>valid_key_&lt;app&gt;</code>. Set <code>ALLOW_DEV_AUTH=false</code> and <code>ALLOW_LEGACY_API_KEYS=false</code> to turn them off. Both are off by default in production.</p><h2 id="publish">Publish an event</h2><pre>curl -X POST http://localhost:4000/apps/demo-app/channels/room:orders/publish \
   -H &quot;Content-Type: application/json&quot; \
   -H &quot;X-API-Key: demo-app-local-key&quot; \
-  -d &#x27;{&quot;type&quot;: &quot;ready&quot;, &quot;data&quot;: {&quot;order&quot;: 1042}}&#x27;</pre><pre>{&quot;id&quot;: &quot;evt_1762&quot;, &quot;timestamp&quot;: &quot;2026-12-30T10:15:00.000000Z&quot;}</pre><p><code>type</code> must be a string and <code>data</code> must be present. Add an <code>X-User-Id</code> header to record who caused the event.</p><h2 id="subscribe">Subscribe to a channel</h2><p>Ayno speaks the Phoenix Channels protocol, so use the official <code>phoenix</code> client:</p><pre>npm install phoenix</pre><pre>import { Socket } from &quot;phoenix&quot;;
+  -d &#x27;{&quot;type&quot;: &quot;ready&quot;, &quot;data&quot;: {&quot;order&quot;: 1042}}&#x27;</pre><pre>{&quot;id&quot;: &quot;evt_sgSBZg2BdxRwvuTm&quot;, &quot;timestamp&quot;: &quot;2026-12-30T10:15:00.000000Z&quot;}</pre><p><code>type</code> must be a string and <code>data</code> must be present. Add an <code>X-User-Id</code> header to record who caused the event.</p><h2 id="subscribe">Subscribe to a channel</h2><p>Ayno speaks the Phoenix Channels protocol, so use the official <code>phoenix</code> client:</p><pre>npm install phoenix</pre><pre>import { Socket } from &quot;phoenix&quot;;
 
 // Ask your own backend for a token first
 const socket = new Socket(&quot;ws://localhost:4000/socket&quot;, {
@@ -40,7 +40,7 @@ channel.join()
 // Clients can publish too
 channel.push(&quot;publish&quot;, { type: &quot;seen&quot;, data: { order: 1042 } });</pre><p>You can join channels with these prefixes:</p><div class="tbl"><table><thead><tr><th>Prefix</th><th>Clients can publish</th></tr></thead><tbody><tr><td><code>room:</code></td><td>Yes</td></tr><tr><td><code>match:</code></td><td>Yes</td></tr><tr><td><code>post:</code></td><td>Yes</td></tr><tr><td><code>ticker:</code></td><td>No, only over HTTP</td></tr></tbody></table></div><p>Any signed-in user of an app can join any of its channels. There are no per-channel permissions yet.</p>
 <h3>What an event looks like</h3><pre>{
-  &quot;id&quot;: &quot;evt_1762&quot;,
+  &quot;id&quot;: &quot;evt_sgSBZg2BdxRwvuTm&quot;,
   &quot;app_id&quot;: &quot;demo-app&quot;,
   &quot;channel&quot;: &quot;room:orders&quot;,
   &quot;type&quot;: &quot;ready&quot;,

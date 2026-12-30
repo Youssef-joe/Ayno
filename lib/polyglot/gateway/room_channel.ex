@@ -9,7 +9,7 @@ defmodule Polyglot.Gateway.RoomChannel do
 
   def handle_in("publish", %{"type" => type, "data" => data}, socket) do
     event = %{
-      id: "evt_#{System.unique_integer([:positive])}",
+      id: "evt_#{Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)}",
       app_id: socket.assigns.app_id,
       channel: socket.topic,
       type: type,
