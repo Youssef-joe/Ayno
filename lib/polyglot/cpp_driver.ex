@@ -1,6 +1,6 @@
 defmodule Polyglot.CppDriver do
   @moduledoc """
-  Ultra-low latency C++ driver for performance-critical operations.
+  Placeholder for a C++ driver.
 
   The C++ driver handles:
   - High-speed event parsing
@@ -16,8 +16,6 @@ defmodule Polyglot.CppDriver do
   @doc """
   Parse event with C++ parser (fallback to Elixir if unavailable).
 
-  C++ version: <1μs
-  Elixir version: ~10μs
   """
   def parse_event(json_data) when is_binary(json_data) do
     case cpp_parse(json_data) do
@@ -28,10 +26,8 @@ defmodule Polyglot.CppDriver do
   end
 
   @doc """
-  Batch encode multiple events (10x faster than per-event encoding).
+  Batch encode multiple events.
 
-  C++ version: <10μs per event
-  Elixir version: ~10μs per event
   """
   def batch_encode(events) when is_list(events) do
     case cpp_batch_encode(events) do

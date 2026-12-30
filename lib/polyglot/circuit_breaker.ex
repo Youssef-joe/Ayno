@@ -22,6 +22,10 @@ defmodule Polyglot.CircuitBreaker do
     GenServer.call(breaker, {:call, fun})
   end
 
+  def status(breaker) do
+    GenServer.call(breaker, :status)
+  end
+
   def handle_call({:call, fun}, _from, state) do
     case state.state do
       :closed ->
@@ -31,7 +35,7 @@ defmodule Polyglot.CircuitBreaker do
         rescue
           e ->
             failures = state.failures + 1
-            Logger.warn("Circuit breaker failure #{failures}: #{inspect(e)}")
+            Logger.warning("Circuit breaker failure #{failures}: #{inspect(e)}")
 
             new_state =
               if failures >= @failure_threshold do
@@ -67,11 +71,7 @@ defmodule Polyglot.CircuitBreaker do
     end
   end
 
-  def status(breaker) do
-    GenServer.call(breaker, :status)
-  end
-
   def handle_call(:status, _from, state) do
-    {:reply, %{state: state.state, failures: state.failures}, state}
+    {:reply, {:ok, %{state: state.state, failures: state.failures}}, state}
   end
 end

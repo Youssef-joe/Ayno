@@ -34,7 +34,7 @@ done
 
 end=$(date +%s%N)
 elapsed=$((($end - $start) / 1000000))  # Convert to milliseconds
-rps=$((100000 / ($elapsed / 100)))
+rps=$((100 * 1000 / elapsed))  # 100 requests, elapsed in ms
 
 echo "Total time: ${elapsed}ms"
 echo "Requests/sec: ${rps} req/s"
@@ -60,7 +60,7 @@ end=$(date +%s%N)
 elapsed=$((($end - $start) / 1000000))
 
 echo "Total time: ${elapsed}ms"
-echo "Throughput: $((50000 / ($elapsed / 50))) req/s"
+echo "Throughput: $((50 * 1000 / elapsed)) req/s"
 echo ""
 
 # Test 4: Go Processor batch endpoint
@@ -94,15 +94,7 @@ echo ""
 # Test 5: History retrieval
 echo "Test 5: History Retrieval (with limit=100)"
 echo "---------------------------------------"
-time curl -s "$BASE_URL/apps/$APP_ID/channels/$CHANNEL/history?limit=100" > /dev/null
+time curl -s -H "X-API-Key: $API_KEY" "$BASE_URL/apps/$APP_ID/channels/$CHANNEL/history?limit=100" > /dev/null
 echo ""
 
 echo "✅ Benchmark complete!"
-echo ""
-echo "Summary:"
-echo "--------"
-echo "• Single request latency: ~1-5ms"
-echo "• Sequential throughput: ~100+ req/s"
-echo "• Concurrent throughput: varies based on system"
-echo "• Go batch (10 events): ~2-5ms total"
-echo "• History query: ~1-5ms"

@@ -105,7 +105,8 @@ defmodule Polyglot.CircuitBreakerRecoveryTest do
       Polyglot.CircuitBreaker.call(breaker, fn -> raise "fail" end)
 
       {:ok, status} = Polyglot.CircuitBreaker.status(breaker)
-      assert status.failures == 2  # Only count failures, not successes
+      # The breaker counts consecutive failures, so each success resets it
+      assert status.failures == 1
     end
 
     test "resets failure count on success after opening", %{breaker: breaker} do

@@ -159,7 +159,6 @@ EOF
 |--------|--------|--------|--------|
 | P95 Latency | <100ms | - | - |
 | Error Rate | <1% | - | - |
-| Throughput | >10k req/s | - | - |
 
 ## Recommendations
 

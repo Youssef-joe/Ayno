@@ -88,12 +88,5 @@ run_stress_test 100 3
 
 echo -e "${GREEN}✅ Stress test complete!${NC}"
 echo ""
-echo "Summary:"
-echo "--------"
-echo "• Light load (5 concurrent): Expected 100+ req/s"
-echo "• Medium load (25 concurrent): Expected 500+ req/s"
-echo "• Heavy load (50 concurrent): Expected 1000+ req/s"
-echo "• Very heavy load (100 concurrent): Expected 2000+ req/s"
-echo ""
 echo "If throughput drops significantly at higher loads,"
 echo "consider scaling with docker-compose or adding Redis."

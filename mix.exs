@@ -61,8 +61,6 @@ defmodule Polyglot.MixProject do
       {:libcluster, "~> 3.3"},
       # Fast event batching
       {:broadway, "~> 1.0"},
-      # Rate limiting
-      {:hammer, "~> 6.0"},
       # Native performance (NIF bindings)
       # {:rustler, "~> 0.32"}  # Temporarily disabled - requires nmake
     ]

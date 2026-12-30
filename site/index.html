@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="logo.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400..900&display=swap"><link rel="stylesheet" href="style.css">
+<title>Ayno: self-hosted realtime channels</title>
+<meta property="og:title" content="Ayno: realtime channels on your own server"><meta name="description" content="Open-source realtime channels you run yourself. Publish over HTTP, subscribe over WebSocket, and keep each app's data separate.">
+</head><body>
+<header class="top"><div class="in"><a class="brand" href="index.html"><svg viewBox="0 0 100 100" class="mark" aria-hidden="true"><path class="t" d="M20 0H80A20 20 0 0 1 100 20V47H0V20A20 20 0 0 1 20 0Z" fill="#2447ff"/><path class="b" d="M0 53H100V80A20 20 0 0 1 80 100H20A20 20 0 0 1 0 80Z" fill="#ff4b2e"/><clipPath id="c"><path d="M0 0H100V47H0ZM0 53H100V100H0Z"/></clipPath><g clip-path="url(#c)" fill="none" stroke="#fff" stroke-width="15" stroke-linejoin="round"><path d="M30 37C33 23 46 18 55 20C65 22 69 30 69 41V89.5" /><path d="M69 58H47C22 58 23 82 43 82C54 82 63 75 69 62" /></g></svg>Ayno</a>
+<nav aria-label="Main"><a class="opt" href="#agents">Agent sessions</a><a class="opt" href="#status">Status</a><a href="docs.html">Docs</a><a href="https://github.com/Youssef-joe/Ayno">GitHub</a></nav></div></header>
+<main>
+<section class="stage">
+<form id="line"><h1><label for="say">Say it once.</label></h1><input id="say" dir="auto" maxlength="28" autocomplete="off" spellcheck="false" value="Order 1042 is ready">
+<div class="under"><p>Type a sentence. Every machine on the channel gets it as you type.</p><div class="row"><button type="button" class="btn" id="other">Open a second window</button><button type="button" class="btn alt" id="sound" aria-pressed="false">Sound on</button></div></div></form>
+<div class="wall">
+<figure class="m board"><div id="board" aria-hidden="true"></div><figcaption>Departure board</figcaption></figure>
+<figure class="m printer"><div class="slot" aria-hidden="true"></div><div class="paper"><div id="roll"></div></div><figcaption>Receipt printer</figcaption><button type="button" class="btn small" id="plug">Unplug</button></figure>
+<figure class="m phone"><div id="handset" aria-hidden="true"><div class="clock">9:41</div><div class="ping"><b>Shop</b><span id="ping"></span></div></div><figcaption>Phone</figcaption></figure>
+<figure class="m bus"><canvas id="dots" aria-hidden="true"></canvas><figcaption>Bus sign</figcaption></figure>
+<figure class="m label"><div id="tape" aria-hidden="true"></div><figcaption>Label maker</figcaption></figure>
+<figure class="m lampbox"><div id="lamp" aria-hidden="true"><i></i></div><span id="code" aria-hidden="true"></span><figcaption>Signal lamp</figcaption></figure>
+<figure class="m silent"><div class="tv" aria-hidden="true"></div><figcaption>Another app's screen. It hears nothing.</figcaption></figure>
+</div>
+<p class="fine">The machines are simulated. A second window really receives your words, but they travel inside your browser, not through a server.</p>
+</section>
+
+<section class="band about"><div class="in"><h2>Ayno is the line between one event and every screen that needs it</h2>
+<div class="facts"><p><b>One call</b>Your backend sends an event over HTTP. Ayno delivers it to everyone on the channel over WebSocket.</p><p><b>Apps stay apart</b>Two apps can use the same channel name. Neither sees the other's messages or history.</p><p><b>A way to catch up</b>Channels keep recent events, so your app can read what a screen missed.</p></div>
+<div class="row"><a class="btn" href="docs.html#run">Run it on your machine</a><a class="btn alt" href="docs.html">Read the docs</a></div></div></section>
+
+<section class="band"><div class="in"><h2>Three calls from publish to delivery</h2>
+<div class="steps">
+<div><h3>Get a token</h3><p>Your backend asks for one with its API key.</p><pre>AYNO=localhost:4000/apps/shop
+
+curl -X POST $AYNO/tokens \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $KEY" \
+  -d '{"user_id": "sara"}'</pre></div>
+<div><h3>Subscribe</h3><p>The browser connects and joins a channel.</p><pre>const socket = new Socket(
+  "ws://localhost:4000/socket",
+  { params: { app_id: "shop", token } }
+);
+socket.connect();
+
+const ch = socket.channel("room:orders");
+ch.on("event", e => show(e.data));
+ch.join();</pre></div>
+<div><h3>Publish</h3><p>Any service that can make an HTTP request can send events.</p><pre>curl -X POST \
+  $AYNO/channels/room:orders/publish \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $KEY" \
+  -d '{"type": "ready",
+       "data": {"order": 1042}}'</pre></div>
+</div></div></section>
+
+<section class="agent band" id="agents"><div class="in">
+<div><span class="tag">In development, not available yet</span><h2>Next: many hands on one AI agent</h2>
+<p class="lead">Agents now run for minutes and touch real systems. We are building live sessions that a whole team can follow and control.</p>
+<ul><li>Two people can answer an approval, and only the first answer counts.</li><li>Stop reaches the agent. Closing a tab does not stop it.</li><li>Someone who joins late sees the full run in order.</li></ul></div>
+<div class="desk"><ol id="log" aria-live="polite"></ol>
+<div id="acts"><button class="key" data-a="Mona"><i></i>Mona approves</button><button class="key" data-a="Omar"><i></i>Omar approves</button><button class="key halt" data-a="stop"><i></i>Stop</button></div>
+<button class="btn alt" id="reset" hidden>Run it again</button><p class="note">A design preview with sample data.</p></div>
+</div></section>
+
+<section class="band" id="status"><div class="in"><h2>Ayno is a prototype</h2><p class="lead">Try it, read the code and tell us what breaks. Don't put customer data on it yet.</p>
+<div class="cols"><div><h3>In the code today</h3><ul><li>WebSocket channels and HTTP publishing</li><li>Signed user tokens that last one hour</li><li>Channel history, separate for each app</li><li>Tenants, users and API keys in Postgres</li></ul></div>
+<div><h3>Still missing</h3><ul><li>Delivery across more than one server</li><li>Rate limiting</li><li>A working JavaScript package of our own</li><li>Published performance numbers</li></ul></div></div></div></section>
+</main>
+<footer class="foot band"><div class="in"><h2>Your turn to say something</h2><div class="row"><a class="btn" href="docs.html#run">Run it locally</a><a class="btn alt" href="https://github.com/Youssef-joe/Ayno/issues">Report a problem</a></div></div></footer>
+<script src="wall.js"></script><script>{
+const $=s=>document.querySelector(s),start=['Agent started: refund for order 1042','Found the payment: $84.00','Waiting for approval to refund $84.00'];let n=0;
+const add=(t,k)=>{const li=document.createElement('li'),s=document.createElement('span');s.textContent=++n;li.append(s,t);if(k)li.className='key-line';$('#log').append(li)};
+const keys=[...document.querySelectorAll('.key')],reset=()=>{n=0;$('#log').replaceChildren();start.forEach((t,i)=>add(t,i==2));keys.forEach(k=>{k.disabled=false;k.classList.remove('won')});$('#reset').hidden=true};
+$('#acts').onclick=e=>{const k=e.target.closest('.key');if(!k||k.disabled)return;const a=k.dataset.a;
+ if(a=='stop')add('Stopped. No refund was made.',1);else{add(a+' approved',1);add((a=='Mona'?'Omar':'Mona')+' also pressed approve: already decided');add('Refund of $84.00 sent once')}
+ keys.forEach(x=>x.disabled=true);k.classList.add('won');$('#reset').hidden=false};
+$('#reset').onclick=reset;reset();
+}</script></body></html>

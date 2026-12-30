@@ -1,6 +1,6 @@
 # Professional Benchmark Suite for Polyglot Realtime Engine
 
-This directory contains production-grade benchmarking tools for comprehensive performance validation.
+This directory contains load-test scripts. No results are published yet.
 
 ## What's Included
 
@@ -157,7 +157,6 @@ wrk -t4 -c200 -d30s -s benchmarks/wrk/throughput.lua http://localhost:4000
 | P95 Latency | < 100ms | > 200ms |
 | P99 Latency | < 200ms | > 500ms |
 | Error Rate | < 1% | > 5% |
-| Throughput | > 10k req/s | < 5k req/s |
 | WebSocket Connect | < 50ms | > 100ms |
 
 ## Advanced Usage

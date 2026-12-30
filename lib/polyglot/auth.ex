@@ -3,9 +3,8 @@ defmodule Polyglot.Auth do
 
   @token_ttl 3600
   @legacy_token_prefix "valid_token_"
-  @secret System.get_env("JWT_SECRET", "dev-secret-key")
 
-  def verify_token(token, app_id) when is_binary(token) and is_binary(app_id) do
+  def verify_token(token, app_id) when is_binary(token) and is_binary(app_id) and app_id != "" do
     case decode_token(token, app_id) do
       {:ok, claims} ->
         user_id = claims["sub"]
@@ -36,7 +35,7 @@ defmodule Polyglot.Auth do
     {:error, :invalid_token}
   end
 
-  def verify_app_key(conn, app_id) when is_binary(app_id) do
+  def verify_app_key(conn, app_id) when is_binary(app_id) and app_id != "" do
     case maybe_validate_tenant(app_id) do
       :ok ->
         case Plug.Conn.get_req_header(conn, "x-api-key") do
@@ -70,7 +69,8 @@ defmodule Polyglot.Auth do
     {:error, :unauthorized}
   end
 
-  def generate_token(user_id, app_id) when is_binary(user_id) and is_binary(app_id) do
+  def generate_token(user_id, app_id)
+      when is_binary(user_id) and user_id != "" and is_binary(app_id) and app_id != "" do
     session_id = "sess_" <> Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
     now = System.system_time(:second)
 
@@ -83,8 +83,7 @@ defmodule Polyglot.Auth do
     }
 
     with :ok <- Polyglot.SessionStore.put_session(app_id, session_id, user_id, @token_ttl) do
-      encoded = Jason.encode!(claims) |> Base.url_encode64()
-      {:ok, "dev.#{encoded}.sig"}
+      Joken.Signer.sign(claims, signer())
     else
       {:error, reason} ->
         Logger.error("Could not create Redis-backed session: #{inspect(reason)}")
@@ -92,9 +91,14 @@ defmodule Polyglot.Auth do
     end
   end
 
+  def generate_token(_, _), do: {:error, :invalid_arguments}
+
+  @doc "Whether unauthenticated development shortcuts are enabled."
+  def allow_dev_auth?, do: Keyword.get(auth_config(), :allow_dev_auth, false)
+
   defp decode_token(token, app_id) do
     cond do
-      String.starts_with?(token, @legacy_token_prefix) ->
+      allow_dev_auth?() and String.starts_with?(token, @legacy_token_prefix) ->
         user_id = String.replace_prefix(token, @legacy_token_prefix, "")
 
         {:ok,
@@ -105,23 +109,17 @@ defmodule Polyglot.Auth do
          }}
 
       true ->
-        decode_dev_token(token)
+        verify_signature(token)
     end
   end
 
-  defp decode_dev_token(token) do
-    case String.split(token, ".") do
-      ["dev", encoded, "sig"] ->
-        try do
-          decoded = Base.url_decode64!(encoded)
-          {:ok, Jason.decode!(decoded)}
-        rescue
-          _ -> {:error, :invalid_token}
-        end
-
-      _ ->
-        {:error, :invalid_token}
+  defp verify_signature(token) do
+    case Joken.Signer.verify(token, signer()) do
+      {:ok, claims} -> {:ok, claims}
+      _ -> {:error, :invalid_token}
     end
+  rescue
+    _ -> {:error, :invalid_token}
   end
 
   defp validate_claims(%{"sub" => user_id, "app_id" => claim_app_id, "exp" => exp}, app_id)
@@ -240,6 +238,5 @@ defmodule Polyglot.Auth do
     Application.get_env(:polyglot, :auth, [])
   end
 
-  # Keep secret available for future signed token support.
-  def secret, do: @secret
+  defp signer, do: Joken.Signer.create("HS256", Keyword.fetch!(auth_config(), :jwt_secret))
 end

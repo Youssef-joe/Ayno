@@ -51,11 +51,11 @@ type PublishPayload struct {
 }
 
 const (
-	elixirURL     = "http://localhost:4000"
-	pollInterval  = 300 * time.Millisecond
-	writeWait     = 10 * time.Second
-	pongWait      = 60 * time.Second
-	pingInterval  = (pongWait * 9) / 10
+	elixirURL      = "http://localhost:4000"
+	pollInterval   = 300 * time.Millisecond
+	writeWait      = 10 * time.Second
+	pongWait       = 60 * time.Second
+	pingInterval   = (pongWait * 9) / 10
 	maxMessageSize = 512 * 1024
 )
 
@@ -165,6 +165,13 @@ func (c *Client) writePump() {
 	}
 }
 
+func (c *Client) apiKey() string {
+	if key := os.Getenv("API_KEY_" + strings.ToUpper(strings.ReplaceAll(c.appID, "-", "_"))); key != "" {
+		return key
+	}
+	return fmt.Sprintf("valid_key_%s", c.appID)
+}
+
 func (c *Client) publishEvent(payload map[string]interface{}) {
 	// Extract type and data from payload
 	eventType := "message"
@@ -192,14 +199,9 @@ func (c *Client) publishEvent(payload map[string]interface{}) {
 	}
 
 	url := fmt.Sprintf("%s/apps/%s/channels/%s/publish", elixirURL, c.appID, c.channel)
-	apiKey := os.Getenv("API_KEY_" + strings.ToUpper(strings.ReplaceAll(c.appID, "-", "_")))
-	if apiKey == "" {
-		apiKey = fmt.Sprintf("valid_key_%s", c.appID)
-	}
-
 	req, _ := http.NewRequest("POST", url, bytes.NewBuffer(jsonPayload))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-API-Key", apiKey)
+	req.Header.Set("X-API-Key", c.apiKey())
 	req.Header.Set("X-User-Id", c.userID)
 
 	resp, err := http.DefaultClient.Do(req)
@@ -261,7 +263,12 @@ func (c *Client) pollMessages() {
 
 	for range ticker.C {
 		url := fmt.Sprintf("%s/apps/%s/channels/%s/history?limit=50", elixirURL, c.appID, c.channel)
-		resp, err := http.Get(url)
+		req, err := http.NewRequest(http.MethodGet, url, nil)
+		if err != nil {
+			continue
+		}
+		req.Header.Set("X-API-Key", c.apiKey())
+		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			continue
 		}

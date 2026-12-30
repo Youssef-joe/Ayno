@@ -22,7 +22,7 @@ defmodule Polyglot.ProcessorClientTest do
       result = Polyglot.ProcessorClient.process_event(event)
       
       # Should either succeed via gRPC or fallback to HTTP
-      assert result == :ok or result == {:error, _}
+      assert match?({:ok, _}, result) or match?({:error, _}, result)
     end
 
     test "falls back to HTTP when gRPC unavailable" do

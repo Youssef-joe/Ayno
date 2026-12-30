@@ -388,17 +388,9 @@
         let wsConnected = false;
         let wsStartTime = null;
         
-        // Generate a dev JWT token
-        function generateDevToken(userId, appId) {
-            const claims = {
-                sub: userId,
-                app_id: appId,
-                exp: Math.floor(Date.now() / 1000) + 3600,
-                iat: Math.floor(Date.now() / 1000)
-            };
-            
-            const encoded = btoa(JSON.stringify(claims));
-            return `dev.${encoded}.sig`;
+        // Unsigned test token, only accepted when ALLOW_DEV_AUTH is on
+        function generateDevToken(userId) {
+            return `valid_token_${userId}`;
         }
         
         // Add a new user
@@ -490,7 +482,7 @@
             const user = users[userId];
             const url = `http://localhost:4000/apps/${user.appId}/channels/${user.channel}/history?limit=100`;
             
-            fetch(url)
+            fetch(url, { headers: { 'X-API-Key': user.apiKey } })
             .then(r => r.json())
             .then(data => {
                 if (data.events && data.events.length > 0) {
@@ -848,7 +840,7 @@
             
             const url = `http://localhost:4000/apps/${appId}/channels/${channelName}/history?limit=${limit}`;
             
-            fetch(url)
+            fetch(url, { headers: { 'X-API-Key': `valid_key_${appId}` } })
             .then(r => r.json())
             .then(data => {
                 const response = document.getElementById('historyResponse');

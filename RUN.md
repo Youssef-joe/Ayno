@@ -37,6 +37,8 @@ Go processor starting on :8080
 mix phx.server
 ```
 
+The first time, run `mix setup` before this to create the tables and the demo app.
+
 Expected output:
 ```
 20:38:42.909 [info] Running Polyglot.Gateway.Endpoint with cowboy 2.13.0 at 0.0.0.0:4000 (http)
@@ -61,12 +63,13 @@ curl -X POST http://localhost:4000/apps/demo-app/channels/room:test/publish \
 
 Response:
 ```json
-{"id":"evt_1762","timestamp":"2025-11-17T18:39:56.107549Z"}
+{"id":"evt_sgSBZg2BdxRwvuTm","timestamp":"2025-11-17T18:39:56.107549Z"}
 ```
 
 ### Get Channel History
 ```bash
-curl http://localhost:4000/apps/demo-app/channels/room:test/history
+curl http://localhost:4000/apps/demo-app/channels/room:test/history \
+  -H "X-API-Key: demo-app-local-key"
 ```
 
 Response:
@@ -77,7 +80,7 @@ Response:
   "count": 1,
   "events": [
     {
-      "id": "evt_1762",
+      "id": "evt_sgSBZg2BdxRwvuTm",
       "type": "message",
       "data": {"text": "Hello World"},
       "meta": {
@@ -150,17 +153,10 @@ docker stop polyglot-redis  # if using Docker Redis
 Nginx (80)
   ↓
 Elixir Phoenix (4000)
-  ├→ PubSub (Redis)
+  ├→ PubSub (in memory, one server)
   ├→ Operational data (Postgres)
   ├→ Sessions/history (Redis, ephemeral)
   └→ Go Processor (8080)
-       ├→ C++ Driver (optional)
+       ├→ C++ Driver (placeholder)
        └→ ClickHouse analytics (optional)
 ```
-
-## Performance Notes
-
-- Single event processing: ~1ms
-- Batch processing (10 events): ~2ms
-- Redis-backed ephemeral history/session state
-- Postgres-backed tenant, API key, and user records
