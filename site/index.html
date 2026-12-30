@@ -1,14 +1,14 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="logo.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400..700&family=Rakkas&display=swap"><link rel="stylesheet" href="style.css">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="logo.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400..700&family=El+Messiri:wght@600;700&display=swap"><link rel="stylesheet" href="style.css">
 <title>Ayno: self-hosted realtime channels</title>
 <meta property="og:title" content="Ayno: realtime channels on your own server"><meta name="description" content="Open-source realtime channels you run yourself. Publish over HTTP, subscribe over WebSocket, and keep each app's data separate.">
 </head><body>
 <header class="top"><div class="in"><a class="brand" href="index.html"><img src="logo.png" alt="">Ayno</a>
 <nav aria-label="Main"><a class="opt" href="#agents">Agent sessions</a><a class="opt" href="#status">Status</a><a href="docs.html">Docs</a><a href="https://github.com/Youssef-joe/Ayno">GitHub</a></nav></div></header>
 <main>
-<section class="hero" id="hero"><canvas id="eye" role="img" aria-label="An engraved Eye of Horus. Ink lines spread from it like a signal."></canvas>
+<section class="hero" id="hero"><canvas id="nile" role="img" aria-label="Sailing boats on the Nile at dusk. Ripples cross the water and light each boat's lantern."></canvas>
 <div class="say"><h1>Realtime channels on your own server</h1>
 <p>Publish an event once. Everyone on the channel sees it.</p>
-<div class="row"><a class="btn" href="docs.html#run">Run it locally</a><button class="btn alt" id="send">Send a pulse</button></div></div></section>
+<div class="row"><a class="btn" href="docs.html#run">Run it locally</a><button class="btn alt" id="send">Send a ripple</button></div></div></section>
 
 <section class="band"><div class="in split"><div><h2>One source, every screen</h2><p class="lead">Send an event over HTTP and Ayno delivers it over WebSocket. Each app's messages and history stay separate, even when channel names match.</p></div>
 <div class="demo">
@@ -44,7 +44,7 @@ ch.join();</pre></div>
        "data": {"order": 1042}}'</pre></div>
 </div></div></section>
 
-<section class="agent" id="agents"><canvas id="crowd" role="img" aria-label="Rows of engraved eyes, all watching the same point"></canvas><div class="band"><div class="in">
+<section class="agent" id="agents"><canvas id="fleet" role="img" aria-label="Boats with lit lanterns gathered on the river at night"></canvas><div class="band"><div class="in">
 <div><span class="tag">In development, not available yet</span><h2>Next: one live session for an AI agent and the people responsible for it</h2>
 <p class="lead">Agents now run for minutes and touch real systems. We are building sessions that a whole team can open, follow and control.</p>
 <ul><li>Two people can answer an approval, and only the first answer counts.</li><li>Stop reaches the agent. Closing a tab does not stop it.</li><li>Someone who joins late sees the full run in order.</li></ul></div>
@@ -60,17 +60,18 @@ ch.join();</pre></div>
 <div><h3>Still missing</h3><ul><li>Delivery across more than one server</li><li>Rate limiting</li><li>A working JavaScript package of our own</li><li>Published performance numbers</li></ul></div></div></div></section>
 </main>
 <footer class="foot band"><div class="in"><h2>Start with one channel</h2><div class="row"><a class="btn" href="docs.html#run">Run it locally</a><a class="btn alt" href="https://github.com/Youssef-joe/Ayno/issues">Report a problem</a></div></div></footer>
-<script src="eye.js"></script><script>{
+<script src="nile.js"></script><script>{
 const $=s=>document.querySelector(s);
 $('#pub').addEventListener('submit',e=>{e.preventDefault();const t=$('#msg').value.trim();if(!t)return;
  document.querySelectorAll('.in-shop').forEach(u=>{const li=document.createElement('li');li.className='new';li.textContent=t;u.prepend(li);while(u.children.length>3)u.lastChild.remove()});$('#msg').select()});
-let eye={pulse(){}},crowd={pulse(){},blink(){}};try{eye=aynoEye($('#eye'),0);crowd=aynoEye($('#crowd'),1)}catch(e){console.warn('Artwork unavailable',e)}
-$('#hero').addEventListener('click',e=>{if(!e.target.closest('a'))eye.pulse()});setTimeout(()=>eye.pulse(),700);
+let nile,fleet;try{nile=aynoNile($('#nile'),false);fleet=aynoNile($('#fleet'),true)}catch(e){console.warn('Artwork unavailable',e)}
+$('#hero').addEventListener('click',e=>{if(!e.target.closest('a'))nile?.ripple(e.target.id=='nile'?e:null)});$('#fleet').addEventListener('click',e=>fleet?.ripple(e));
+setTimeout(()=>nile?.ripple(),900);setInterval(()=>{if(!document.hidden)nile?.ripple()},9000);
 const start=['Agent started: refund for order 1042','Found the payment: $84.00','Waiting for approval to refund $84.00'];let n=0;
 const add=(t,k)=>{const li=document.createElement('li'),s=document.createElement('span');s.textContent=++n;li.append(s,t);if(k)li.className='key';$('#log').append(li)};
 const reset=()=>{n=0;$('#log').replaceChildren();start.forEach((t,i)=>add(t,i==2));$('#acts').hidden=false;$('#again').hidden=true;$('#acts').style.display='';$('#again').style.display='none'};
 $('#acts').addEventListener('click',e=>{const a=e.target.dataset.a;if(!a)return;
- if(a=='stop'){crowd.blink();add('Stopped by Mona. No refund was made.',1)}else{crowd.pulse();add(a+' approved',1);add((a=='Mona'?'Omar':'Mona')+' also clicked approve: already decided');add('Refund of $84.00 sent once')}
+ if(a=='stop'){fleet?.lanternsOut();add('Stopped by Mona. No refund was made.',1)}else{fleet?.ripple();add(a+' approved',1);add((a=='Mona'?'Omar':'Mona')+' also clicked approve: already decided');add('Refund of $84.00 sent once')}
  $('#acts').style.display='none';$('#again').hidden=false;$('#again').style.display=''});
 $('#reset').addEventListener('click',reset);reset();
 }</script></body></html>
