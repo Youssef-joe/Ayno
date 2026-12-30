@@ -1,0 +1,77 @@
+:root{color-scheme:light;--orange:#ff4e1a;--ink:#1c1310;--paper:#fff;--soft:#fff1eb;--line:#ecd9d0;--mute:#6b5850;--deep:#2a1510;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:84px;scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-underline-offset:3px}
+h1,h2,h3,p,ul,ol,pre,table{margin:0}
+h1{font-size:clamp(36px,5vw,56px);line-height:1.03;letter-spacing:-.025em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(28px,3.4vw,40px);line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+h3{font-size:20px;line-height:1.3}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+code,pre{font-family:var(--mono);font-size:14px}
+pre{overflow-x:auto;padding:18px;border-radius:10px;background:var(--deep);color:#ffe9df;line-height:1.65}
+.band{padding:clamp(44px,6vw,88px) max(5vw,20px)}
+.in{max-width:1200px;margin-inline:auto}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border:2px solid var(--ink);border-radius:10px;background:var(--ink);color:#fff;font:600 17px "Familjen Grotesk",system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink)}
+.btn:hover{translate:0 -1px}.btn:disabled{opacity:.45;cursor:default;translate:none}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+
+.top{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line);padding:0 max(5vw,20px)}
+.top .in{display:flex;align-items:center;gap:24px;min-height:68px}
+.brand{display:flex;align-items:center;gap:6px;font-size:24px;font-weight:700;text-decoration:none;margin-right:auto}
+.brand img{width:44px;height:44px;object-fit:contain}
+.top nav{display:flex;gap:22px}.top nav a{padding:10px 0;text-decoration:none;font-weight:500}.top nav a:hover{text-decoration:underline}
+
+.hero{background:var(--orange)}
+.hero .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(32px,5vw,72px);align-items:center}
+.hero .in>div:first-child p{font-size:20px;line-height:1.5;margin:22px 0 28px;max-width:34em}
+.demo{background:var(--paper);border-radius:18px;padding:22px;box-shadow:0 18px 0 -6px #c93305}
+.demo form{display:flex;gap:10px;margin:6px 0 18px}
+.demo label{font-weight:600}
+input{flex:1;min-height:48px;padding:0 14px;border:2px solid var(--ink);border-radius:10px;font:16px "Familjen Grotesk",system-ui,sans-serif;color:inherit;background:#fff}
+.subs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sub{border-radius:12px;background:var(--soft);padding:14px;min-height:196px}
+.sub b{display:block;line-height:1.25}.sub small{color:var(--mute);font-size:14px}
+.sub ul{list-style:none;padding:0;margin-top:12px;display:grid;gap:6px}
+.sub li{background:var(--orange);border-radius:8px;padding:6px 10px;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.sub.off{background:#f1efee}.sub.off p{margin:12px 0 0;font-size:15px;line-height:1.4;color:var(--mute)}
+.note{margin-top:14px;font-size:14px;color:var(--mute)}
+@media(prefers-reduced-motion:no-preference){.sub li:first-child.new{animation:in .35s ease-out}@keyframes in{from{transform:translateX(-24px);opacity:0}}}
+
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:36px}
+.steps h3{margin-bottom:6px}.steps p{color:var(--mute);margin-bottom:16px;min-height:3.2em}
+.lead{margin-top:14px;font-size:19px;max-width:38em}
+
+.agent{background:var(--deep);color:#ffe9df}
+.agent .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(32px,5vw,72px);align-items:center}
+.tag{display:inline-block;background:var(--orange);color:var(--ink);font-weight:600;font-size:15px;padding:4px 12px;border-radius:6px;margin-bottom:18px}
+.agent ul{padding-left:1.1em;margin-top:20px;display:grid;gap:8px}
+.run{background:#fff;color:var(--ink);border-radius:18px;padding:22px}
+.run ol{list-style:none;padding:0;margin:14px 0;display:grid;gap:0}
+.run li{display:grid;grid-template-columns:2.2em minmax(0,1fr);padding:9px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.45}
+.run li span{color:var(--mute);font-variant-numeric:tabular-nums}
+.run li.key{font-weight:600}
+.run .btn{min-height:44px;padding:0 16px;font-size:16px}
+
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,72px);margin-top:32px}
+.cols ul{list-style:none;padding:0;margin-top:10px}.cols li{padding:11px 0;border-top:1px solid var(--line)}
+.foot{background:var(--orange)}.foot .in{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between}
+
+.docs{display:grid;grid-template-columns:220px minmax(0,760px);gap:clamp(32px,6vw,88px);padding:40px max(5vw,20px) 96px;max-width:1240px;margin:auto}
+.side{position:sticky;top:100px;align-self:start;display:grid;gap:2px}
+.side a{padding:7px 12px;border-radius:8px;text-decoration:none}.side a:hover,.side a.on{background:var(--soft)}.side a.on{font-weight:600}
+.docs main>*+*{margin-top:18px}.docs main h2{margin-top:64px;font-size:30px}.docs main h3{margin-top:34px}
+.docs :not(pre)>code{background:var(--soft);padding:2px 6px;border-radius:5px;overflow-wrap:anywhere}
+.docs ul,.docs ol{padding-left:1.3em}.docs li+li{margin-top:6px}
+.warn{background:var(--soft);border-radius:10px;padding:16px 18px}
+.tbl{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--line)}
+.code{position:relative}.code button{position:absolute;top:8px;right:8px;min-height:32px;padding:0 10px;border:0;border-radius:6px;background:#5a3529;color:#fff;font:14px "Familjen Grotesk",system-ui,sans-serif;cursor:pointer}
+.code pre{padding-top:46px}
+
+@media(max-width:900px){.hero .in,.agent .in,.steps,.cols{grid-template-columns:minmax(0,1fr)}.steps p{min-height:0}
+.docs{grid-template-columns:minmax(0,1fr);gap:20px;padding-top:0}.side{position:sticky;top:68px;z-index:4;display:flex;overflow-x:auto;background:var(--paper);margin-inline:-20px;padding:8px 20px;border-bottom:1px solid var(--line)}.side a{flex:none}html{scroll-padding-top:140px}}
+@media(max-width:560px){.top nav{gap:16px}.top nav .opt{display:none}.demo,.run{padding:16px}.demo form{flex-wrap:wrap}.demo input{flex-basis:100%}
+.subs{grid-template-columns:minmax(0,1fr)}.sub{min-height:0}table{font-size:15px}}
