@@ -1,0 +1,17 @@
+{
+  "name": "ayno-claude-code-connector",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "prove": "node prove.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.358",
+    "zod": "^4.6.7"
+  }
+}
