@@ -1,6 +1,6 @@
 # Agent sessions
 
-> **Status: early.** The server stores sessions, agents and their log, streams them live, and passes commands from people to connectors. A board and a connector that uses this are not built yet.
+> **Status: early.** The server stores sessions, agents and their log, streams them live, and passes commands from people to connectors. The [Claude Code connector](../connectors/claude-code/README.md) uses it. A board is not built yet.
 
 ## HTTP
 
