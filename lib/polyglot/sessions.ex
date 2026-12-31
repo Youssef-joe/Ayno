@@ -1,8 +1,6 @@
 defmodule Polyglot.Sessions do
   @moduledoc """
-  Live sessions in which people watch AI agents. See docs/protocol.md.
-
-  Commands to agents are not implemented yet.
+  Live sessions in which people watch and steer AI agents. See docs/protocol.md.
   """
   import Ecto.Query
 
@@ -133,6 +131,25 @@ defmodule Polyglot.Sessions do
   def connect(app_id, id, pid, key), do: call(app_id, id, {:connect, pid, key})
   def snapshot(server), do: safe_call(server, :snapshot)
   def push_events(server, pid, events), do: safe_call(server, {:events, pid, events})
+  def command(server, app_id, user_id, raw) do
+    allowed = allows?(role(app_id, user_id), "operator")
+    safe_call(server, {if(allowed, do: :command, else: :refused_command), user_id, raw})
+  end
+
+  @doc "A connector tells how a command is going for one of its agents."
+  def report(server, pid, %{"command" => command, "agent" => agent, "state" => state} = raw)
+      when state in ~w(received applied refused unknown) do
+    reason = if is_binary(raw["reason"]), do: raw["reason"] |> String.replace(<<0>>, "") |> String.slice(0, 500)
+
+    with {:ok, command} <- Ecto.UUID.cast(command), {:ok, agent} <- Ecto.UUID.cast(agent) do
+      safe_call(server, {:report, pid, command, agent, state, reason})
+    else
+      _ -> {:error, "invalid"}
+    end
+  end
+
+  def report(_, _, _), do: {:error, "invalid"}
+
   def heartbeat(server, pid, agent_ids), do: safe_call(server, {:heartbeat, pid, agent_ids})
 
   @doc "Entries after `after_seq` up to `head`, and whether there are more."

@@ -68,3 +68,41 @@ defmodule Polyglot.Sessions.Entry do
     field :data, :map
   end
 end
+
+defmodule Polyglot.Sessions.Command do
+  @moduledoc "What a person asked for. Each chosen agent has its own delivery."
+  use Ecto.Schema
+
+  @primary_key false
+  schema "agent_commands" do
+    field :session_id, Ecto.UUID, primary_key: true
+    field :id, Ecto.UUID, primary_key: true
+    field :seq, :integer
+    field :by, :map
+    field :type, :string
+    field :target, :map
+    field :data, :map
+    field :expires_in, :integer
+    field :expires_at, :utc_datetime_usec
+  end
+end
+
+defmodule Polyglot.Sessions.Delivery do
+  @moduledoc """
+  One command for one agent.
+
+  `settled` means nothing can change any more. An `unknown` set by the server is not settled:
+  the connector may come back and tell what happened.
+  """
+  use Ecto.Schema
+
+  @primary_key false
+  schema "agent_deliveries" do
+    field :session_id, Ecto.UUID, primary_key: true
+    field :command_id, Ecto.UUID, primary_key: true
+    field :agent, Ecto.UUID, primary_key: true
+    field :state, :string, default: "sent"
+    field :reason, :string
+    field :settled, :boolean, default: false
+  end
+end
