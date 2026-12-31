@@ -1,86 +1,6 @@
 defmodule Polyglot.AgentSessionsTest do
-  @moduledoc "Agent sessions through the real endpoint. Needs Postgres and Redis."
-  use ExUnit.Case, async: false
-
-  import Ecto.Query
-  import Phoenix.ChannelTest
-
-  alias Polyglot.{Auth, Repo, Sessions}
-  alias Polyglot.Gateway.AgentSocket
-
-  @endpoint Polyglot.Gateway.Endpoint
-
-  setup do
-    app = "agents-#{:rand.uniform(1_000_000_000_000)}"
-    {:ok, session} = Sessions.create_session(app, "Login page")
-    {:ok, key, raw} = Sessions.create_connector_key(app, "mac-studio")
-    for {id, role} <- [sara: "operator", vera: "viewer", olga: "owner"], do: Sessions.put_member(app, "#{id}", role)
-
-    on_exit(fn ->
-      Repo.delete_all(from s in Sessions.Session, where: s.app_id == ^app)
-      Repo.delete_all(from k in Sessions.ConnectorKey, where: k.app_id == ^app)
-      Repo.delete_all(from u in Polyglot.Operational.UserRecord, where: u.app_id == ^app)
-    end)
-
-    %{app: app, id: session.id, key: key, raw: raw}
-  end
-
-  # Channels are linked to the test, and some tests close them on purpose
-  setup do
-    Process.flag(:trap_exit, true)
-    :ok
-  end
-
-  defp person(app, user) do
-    {:ok, token} = Auth.generate_token(user, app)
-    {:ok, socket} = connect(AgentSocket, %{"app_id" => app, "token" => token})
-    socket
-  end
-
-  defp watch(app, id, user, after_seq \\ 0),
-    do: subscribe_and_join(person(app, user), "session:#{id}", %{"v" => 1, "after" => after_seq})
-
-  defp connector(app, id, key) do
-    {:ok, token} = Auth.generate_connector_token(key.id, app)
-    {:ok, socket} = connect(AgentSocket, %{"app_id" => app, "token" => token})
-    {:ok, _, socket} = subscribe_and_join(socket, "session:#{id}", %{"v" => 1})
-    socket
-  end
-
-  defp event(agent, type, data \\ %{}),
-    do: %{"id" => Ecto.UUID.generate(), "agent" => agent, "type" => type, "data" => data}
-
-  defp send_events(socket, events) do
-    ref = push(socket, "events", %{"events" => events})
-    assert_reply ref, :ok, reply, 2000
-    reply
-  end
-
-  defp register(socket, data \\ %{}) do
-    agent = Ecto.UUID.generate()
-    event = event(agent, "registered", Map.merge(%{"name" => "Mona", "role" => "tester"}, data))
-    assert %{accepted: [_], rejected: []} = send_events(socket, [event])
-    agent
-  end
-
-  defp step(agent, text \\ "Ran the tests"), do: event(agent, "step", %{"summary" => text})
-
-  defp server(id) do
-    [{pid, _}] = Registry.lookup(Sessions.Registry, id)
-    pid
-  end
-
-  defp kill(pid) do
-    ref = Process.monitor(pid)
-    Process.exit(pid, :kill)
-    assert_receive {:DOWN, ^ref, _, _, _}
-  end
-
-  defp log(app, id, after_seq \\ 0) do
-    {:ok, reply, socket} = watch(app, id, "sara", after_seq)
-    leave(socket)
-    reply
-  end
+  @moduledoc "Agent sessions. Needs Postgres and Redis."
+  use Polyglot.SessionCase, async: false
 
   defp http(method, app, path, body \\ nil, headers \\ nil) do
     headers = headers || [{"x-api-key", "valid_key_#{app}"}]
@@ -324,7 +244,7 @@ defmodule Polyglot.AgentSessionsTest do
     end
 
     defp send_until_confirmed(c, batch) do
-      with {:ok, server} <- Sessions.connect(c.app, c.id, self(), c.key),
+      with {:ok, server, _} <- Sessions.connect(c.app, c.id, self(), c.key),
            {:ok, %{rejected: []}} <- Sessions.push_events(server, self(), batch) do
         :ok
       else

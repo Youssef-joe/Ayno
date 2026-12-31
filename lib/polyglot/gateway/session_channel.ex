@@ -37,8 +37,8 @@ defmodule Polyglot.Gateway.SessionChannel do
     app_id = socket.assigns.app_id
 
     with %{} = key <- Sessions.connector_by_id(app_id, key_id),
-         {:ok, server} <- Sessions.connect(app_id, id, self(), key) do
-      {:ok, %{v: @version, deliveries: []}, joined(socket, server, id)}
+         {:ok, server, deliveries} <- Sessions.connect(app_id, id, self(), key) do
+      {:ok, %{v: @version, deliveries: deliveries}, joined(socket, server, id)}
     else
       nil -> error("not_allowed", "this connector key was revoked")
       {:error, code} -> error(code)
@@ -66,7 +66,15 @@ defmodule Polyglot.Gateway.SessionChannel do
     {:reply, reply, socket}
   end
 
+  def handle_in("command", raw, %{assigns: %{who: {:person, user_id}} = assigns} = socket) do
+    {:reply, result(Sessions.command(assigns.server, assigns.app_id, user_id, raw)), socket}
+  end
+
   # Connectors
+
+  def handle_in("report", raw, %{assigns: %{who: {:connector, _}}} = socket) do
+    {:reply, result(Sessions.report(socket.assigns.server, self(), raw)), socket}
+  end
 
   def handle_in("events", %{"events" => events}, %{assigns: %{who: {:connector, _}}} = socket)
       when is_list(events) do
@@ -102,7 +110,7 @@ defmodule Polyglot.Gateway.SessionChannel do
     end
   end
 
-  def handle_in(name, _, socket) when name in ~w(catch_up events heartbeat),
+  def handle_in(name, _, socket) when name in ~w(catch_up command events heartbeat report),
     do: {:reply, error("invalid", "wrong fields, or not for this kind of token"), socket}
 
   def handle_in(_, _, socket),
@@ -139,6 +147,9 @@ defmodule Polyglot.Gateway.SessionChannel do
 
   defp result({:ok, reply}), do: {:ok, reply}
   defp result({:error, code}), do: error(code)
+
+  defp result({:error, code, extra}),
+    do: {:error, Map.merge(%{error: code, message: code}, extra)}
 
   defp error(code, message \\ nil), do: {:error, %{error: code, message: message || code}}
 end

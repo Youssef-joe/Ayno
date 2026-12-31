@@ -1,6 +1,8 @@
-# Agent sessions: HTTP reference
+# Agent sessions
 
-> **Status: early.** The server stores sessions, agents and their log, and streams them live. Commands to agents, a board and a connector that uses this are not built yet.
+> **Status: early.** The server stores sessions, agents and their log, streams them live, and passes commands from people to connectors. A board and a connector that uses this are not built yet.
+
+## HTTP
 
 All paths start with `/apps/:app_id/agents`. Your backend sends its `X-API-Key` and may do everything. People send `Authorization: Bearer <user token>`, and their role decides.
 
@@ -43,3 +45,29 @@ const channel = socket.channel(`session:${sessionId}`, { v: 1, after: 0 });
 channel.on("entry", (entry) => console.log(entry.seq, entry.type, entry.data));
 channel.join().receive("ok", ({ agents, entries }) => console.log(agents, entries));
 ```
+
+Operators and owners can send commands on the same channel:
+
+```js
+channel.push("command", {
+  id: crypto.randomUUID(), // send the same id again if you get no reply; it runs once
+  type: "instruct",
+  target: { agents: [agentId] }, // or { role: "reviewer" }
+  data: { text: "Check the login page first." },
+  expires_in: 300
+})
+  .receive("ok", ({ deliveries }) => console.log(deliveries)) // one state per agent
+  .receive("error", ({ error }) => console.error(error));
+```
+
+`sent` only means the server has it. Wait for the `command` entry that says `applied`.
+
+| Type | `data` |
+|---|---|
+| `instruct` | `text` |
+| `assign_task` | `task` |
+| `set_role` | `role`, optional `instructions` |
+| `answer` | `request_id`, and `choice` or `text` |
+| `pause`, `resume`, `stop` | none |
+
+An agent only gets the types it listed in `can` when it registered.
