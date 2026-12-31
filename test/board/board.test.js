@@ -98,7 +98,8 @@ test('two people answer at once: one wins, and typing elsewhere is not disturbed
   await press(sara, 'Mona', 'Mona');
   await button(sara, 'tab-commands');
   await sara.until('one answer applied, one refused', "/answered/.test(document.getElementById('panel-list').innerText) && /someone answered first/.test(document.getElementById('panel-list').innerText)");
-  if (SHOTS) { await button(sara, 'tab-log'); await new Promise((r) => setTimeout(r, 600)); await sara.shot(join(SHOTS, 'panel.png')); }
+  await button(sara, 'tab-log');
+  if (SHOTS) { await new Promise((r) => setTimeout(r, 600)); await sara.shot(join(SHOTS, 'panel.png')); }
   await button(sara, 'panel-close');
 });
 
