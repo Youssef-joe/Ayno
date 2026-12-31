@@ -33,6 +33,19 @@ jobs:
       - run: mix deps.get
       - run: mix test
 
+  connector:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: connectors/claude-code
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --omit=optional
+      - run: npm test
+
   go:
     runs-on: ubuntu-latest
     strategy:
