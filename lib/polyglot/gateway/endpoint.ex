@@ -16,6 +16,13 @@ defmodule Polyglot.Gateway.Endpoint do
   # Security headers
   plug Polyglot.Plugs.SecurityHeaders
 
+  # The board, see docs/board.md. No long caching: its files change together
+  plug Plug.Static,
+    at: "/board",
+    from: {:polyglot, "priv/static/board"},
+    only: ~w(board.css board.js state.js link.js logo.svg rubik.woff2),
+    cache_control_for_etags: "no-cache"
+
   # Body parsing
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],

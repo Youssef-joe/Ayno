@@ -97,6 +97,20 @@ defmodule Polyglot.Gateway.Router do
     end
   end
 
+  # The page holds a person's token, so nothing from elsewhere may load or run in it
+  @board_policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; " <>
+                  "img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; " <>
+                  "frame-ancestors 'none'"
+
+  get "/board" do
+    conn
+    |> put_resp_content_type("text/html")
+    |> put_resp_header("content-security-policy", @board_policy)
+    |> put_resp_header("referrer-policy", "no-referrer")
+    |> put_resp_header("cache-control", "no-cache")
+    |> send_file(200, Application.app_dir(:polyglot, "priv/static/board/index.html"))
+  end
+
   # Serve static test file
   get "/test" do
     file_path = Path.join([File.cwd!(), "priv", "test_realtime.html"])

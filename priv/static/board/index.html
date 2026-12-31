@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ayno board</title>
+<link rel="icon" type="image/svg+xml" href="/board/logo.svg">
+<link rel="stylesheet" href="/board/board.css">
+<script type="module" src="/board/board.js"></script>
+</head>
+<body>
+<header id="top">
+  <img src="/board/logo.svg" alt="" width="40" height="40">
+  <h1>Ayno</h1>
+  <label id="picker" hidden><span class="quiet">Session</span> <select id="session"></select></label>
+  <button id="new-session" class="plain" hidden>New session</button>
+  <p id="line" role="status"></p>
+  <ul id="people" aria-label="Watching now"></ul>
+  <button id="sign-out" class="plain" hidden>Sign out</button>
+</header>
+
+<main>
+  <section id="door" hidden>
+    <h2 id="door-title">Open your board</h2>
+    <p id="door-text">Use the link someone sent you, or paste your app and token here.</p>
+    <form id="sign-in">
+      <label>App <input id="app" autocomplete="off" required></label>
+      <label>Token <input id="token" type="password" autocomplete="off" required></label>
+      <button>Open the board</button>
+    </form>
+  </section>
+
+  <section id="empty" hidden>
+    <h2 id="empty-title"></h2>
+    <p id="empty-text"></p>
+    <pre id="empty-code" tabindex="0" hidden></pre>
+    <button id="empty-action" hidden></button>
+  </section>
+
+  <div id="board" hidden></div>
+</main>
+
+<div id="picked" role="region" aria-label="Selected agents" hidden>
+  <b id="picked-count"></b>
+  <form id="picked-say"><label class="hide" for="picked-text">Message to the selected agents</label><input id="picked-text" autocomplete="off" placeholder="Message to all of them"><button>Send</button></form>
+  <div id="picked-actions"></div>
+  <button id="picked-none" class="plain">Clear</button>
+</div>
+
+<aside id="panel" aria-labelledby="panel-name" hidden>
+  <header><h2 id="panel-name" tabindex="-1"></h2><button id="panel-close" class="plain">Close</button></header>
+  <dl id="panel-facts"></dl>
+  <div role="tablist" aria-label="History">
+    <button role="tab" id="tab-log" aria-controls="panel-list" aria-selected="true">Timeline</button>
+    <button role="tab" id="tab-commands" aria-controls="panel-list" aria-selected="false" tabindex="-1">Commands</button>
+  </div>
+  <div id="panel-list" role="tabpanel" aria-labelledby="tab-log" tabindex="0"></div>
+</aside>
+
+<div id="menu" role="menu" hidden></div>
+<dialog id="dialog" aria-labelledby="dialog-title"><form method="dialog">
+  <h2 id="dialog-title"></h2><p id="dialog-text"></p><div id="dialog-fields"></div>
+  <div class="row"><button id="dialog-no" type="button" class="plain">Cancel</button><button id="dialog-yes"></button></div>
+</form></dialog>
+<div id="toast" role="alert"></div>
+<div id="news" class="hide" aria-live="polite"></div>
+</body>
+</html>

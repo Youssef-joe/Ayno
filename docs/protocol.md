@@ -1,6 +1,6 @@
 # Ayno agent protocol, version 1
 
-> **Status: draft.** The server and a [Claude Code connector](../connectors/claude-code/README.md) are built. The board is not.
+> **Status: draft.** The server, a [Claude Code connector](../connectors/claude-code/README.md) and a [board](board.md) are built.
 
 This is how people watch and steer AI agents through Ayno. It covers what connectors, the server and boards send each other. It works for any kind of agent.
 
@@ -42,10 +42,10 @@ Everything goes over the WebSocket at `/agents`, opened with `app_id` and `token
 { "v": 1, "after": 0 }
 ```
 
-`after` is the last log number the client has; `0` means none. The server replies with `head`, the newest number, the agents as they are at `head`, who is watching, and up to 500 log entries. If `more` is true, the client sends `catch_up` with its new `after` until it is false.
+`after` is the last log number the client has; `0` means none. The server replies with `head`, the newest number, the agents as they are at `head`, who is watching, `you` (your own id and role), and up to 500 log entries. If `more` is true, the client sends `catch_up` with its new `after` until it is false.
 
 ```json
-{ "v": 1, "head": 1042, "agents": [], "people": ["sara"], "entries": [], "more": false }
+{ "v": 1, "head": 1042, "agents": [], "people": ["sara"], "you": { "id": "sara", "role": "operator" }, "entries": [], "more": false }
 ```
 
 `catch_up` gets the same kind of reply. Its `agents` already include every change up to `head`, so entries up to `head` are history to show, not changes to apply.
