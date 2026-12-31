@@ -5,6 +5,10 @@ defmodule Polyglot.Gateway.Endpoint do
     websocket: true,
     longpoll: false
 
+  socket "/agents", Polyglot.Gateway.AgentSocket,
+    websocket: [max_frame_size: 2_000_000],
+    longpoll: false
+
   # Security & Observability Plugs (order matters)
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]

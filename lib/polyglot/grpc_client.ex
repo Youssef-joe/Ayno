@@ -28,6 +28,8 @@ defmodule Polyglot.GRPCClient do
               {:ok, %{"status" => status}} -> {:ok, status}
               _ -> {:error, :invalid_response}
             end
+          {:ok, %HTTPoison.Response{}} ->
+            {:error, :processor_error}
           {:error, reason} ->
             {:error, reason}
         end
