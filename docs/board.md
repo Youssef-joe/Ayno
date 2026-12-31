@@ -26,14 +26,17 @@ Every agent is a card, in the column of its real status.
 | To | Do this |
 |---|---|
 | Write to an agent | Use the box on its card. Enter sends, Shift+Enter starts a new line |
-| Answer it | Use the buttons on its card. For a question you can also type |
-| Pause, resume, stop, give a task or a role | Use the ⋯ menu, or drag the card to the column you want |
+| Answer a question | Use the buttons on its card, or type |
+| Answer a permission request | Allow once or Refuse. A request too long to show in full can only be refused |
+| Pause, resume, stop, give a task or a role | Use the ⋯ menu, or drag the card: to Paused, to Ended, or to Working to resume or give a task |
 | Steer several at once | Tick their boxes |
 | See everything it did and who sent what | Click its name |
 
 **Moving a card never changes a status.** It sends a command. The card moves when the agent has really changed. Until then the command shows on the card, with its sender and how far it got. "Read" means the agent has read a message, not that it obeyed.
 
-A command waits up to 5 minutes for an agent that is offline. After that it expires and never runs.
+If you drop a card where a person can't send it, such as Needs an answer, the board says why and sends nothing.
+
+An agent that has ended takes no more commands. Start a new one instead. A card that says "Offline" shows the last status the agent reported. A command waits up to 5 minutes for an agent that is offline. After that it expires and never runs.
 
 ## Limits
 

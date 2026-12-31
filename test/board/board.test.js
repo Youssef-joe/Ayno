@@ -119,6 +119,23 @@ test('several agents at once', async () => {
   await button(sara, 'picked-none');
 });
 
+test('a new role and a new task, confirmed in a tab that is already in the background', async () => {
+  await omar.call('Page.bringToFront');
+  const dialog = async (label, field, text) => {
+    await press(sara, 'Lina', 'What Lina can do');
+    await sara.run(`[...document.querySelectorAll('#menu button')].find((b) => b.textContent === '${label}').click()`);
+    await sara.run(`document.querySelector('#dialog [name=${field}]').focus()`);
+    await sara.type(text);
+    await button(sara, 'dialog-yes');
+  };
+  await dialog('Change role', 'role', 'editor');
+  await omar.until('the new role', `${card('Lina')}.querySelector('small').textContent === 'editor'`);
+  await isIn(omar, 'Lina', 'ready'); // taking note of a role is not work
+  await dialog('New task', 'task', 'Write the notes.');
+  await isIn(omar, 'Lina', 'working');
+  await sara.call('Page.bringToFront');
+});
+
 test('a viewer sees everything and has no controls', async () => {
   await isIn(vera, 'Mona', 'paused');
   assert.equal(await vera.run("document.querySelectorAll('.card textarea, .card .more, .choices button').length && [...document.querySelectorAll('.card .say, .card .more')].some((n) => n.offsetParent)"), false);

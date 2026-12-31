@@ -73,21 +73,24 @@ function ask({ title, text = '', fields = [], yes, danger }) {
     el('label', {}, label, el(long ? 'textarea' : 'input', { name: id, required: !optional, maxLength: max ?? 8_000, ...(long && { rows: 3 }) }))));
   setText($('dialog-yes'), yes);
   $('dialog-yes').className = danger ? 'stop' : '';
-  box.returnValue = '';
   box.showModal();
   if (danger) $('dialog-no').focus();
+  // Acts on the click itself. The browser's own 'close' event comes late, and not at all in a hidden tab
   return new Promise((resolve) => {
-    box.onclose = () => {
-      if (box.open) return; // late news about the previous dialog, which was cancelled
-      const values = Object.fromEntries([...box.querySelectorAll('[name]')].map((f) => [f.name, f.value.trim()]));
+    const finish = (values) => {
+      if (box.open) box.close();
       if (back?.isConnected) back.focus();
-      const complete = fields.every((f) => f.optional || values[f.id]);
-      resolve(box.returnValue === 'yes' && complete ? values : null);
+      resolve(values);
+    };
+    $('dialog-no').onclick = () => finish(null);
+    box.oncancel = (e) => { e.preventDefault(); finish(null); };
+    box.firstElementChild.onsubmit = (e) => {
+      e.preventDefault();
+      const values = Object.fromEntries([...box.querySelectorAll('[name]')].map((f) => [f.name, f.value.trim()]));
+      if (fields.every((f) => f.optional || values[f.id])) finish(values);
     };
   });
 }
-$('dialog-yes').value = 'yes';
-$('dialog-no').onclick = () => $('dialog').close();
 
 // Cards
 
