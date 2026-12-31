@@ -30,22 +30,25 @@ An agent has these fields:
 | `task` | What it is working on. Optional |
 | `status` | See section 4 |
 | `can` | The commands it supports, such as `["instruct", "stop"]` |
+| `ended` | True once the agent is gone for good. An ended agent is never online |
 | `online` | Whether its connector is connected. Set by the server |
 | `last_seen` | Last sign of life. Set by the server |
 
 ## 2. Connection
 
-Everything goes over one WebSocket, on the Phoenix channel `session:<session_id>`. A client joins with:
+Everything goes over the WebSocket at `/agents`, opened with `app_id` and `token`, on the Phoenix channel `session:<session_id>`. A client joins with:
 
 ```json
 { "v": 1, "after": 0 }
 ```
 
-`after` is the last log number the client has; `0` means none. The server replies with the current agents, up to 500 log entries, and `head`, the newest number. If `more` is true, the client sends `catch_up` with its new `after` until it is false.
+`after` is the last log number the client has; `0` means none. The server replies with `head`, the newest number, the agents as they are at `head`, who is watching, and up to 500 log entries. If `more` is true, the client sends `catch_up` with its new `after` until it is false.
 
 ```json
-{ "v": 1, "head": 1042, "agents": [], "entries": [], "more": false }
+{ "v": 1, "head": 1042, "agents": [], "people": ["sara"], "entries": [], "more": false }
 ```
+
+`catch_up` gets the same kind of reply. Its `agents` already include every change up to `head`, so entries up to `head` are history to show, not changes to apply.
 
 New entries then arrive as `entry` messages. A board **must** apply them in order, ignore numbers it already has, and send `catch_up` if it sees a gap.
 
@@ -63,18 +66,19 @@ Events and command changes share one log, so one number is enough to catch up.
   "id": "5b0c7f0e-8a51-4f0e-9d0c-1f5f8f2f7a10",
   "at": "2027-01-04T10:15:00.000Z",
   "agent": "a1f4c2d8-2f0b-4b53-9a53-0f4c1f6f0b11",
-  "by": { "kind": "connector", "id": "mac-studio" },
+  "by": { "kind": "connector", "id": "3f0d6c1e-5b1a-4a0e-9d55-2f1c8e0b7a44", "name": "mac-studio" },
   "type": "step",
   "data": { "summary": "Ran the tests", "tool": "Bash" }
 }
 ```
 
 - The server sets `seq`, `at` and `by`. `seq` starts at 1 and has no gaps.
+- `by.kind` is `connector`, `person` or `server`.
 - `id` is a UUID chosen by the sender.
 - The server **must** store an entry before it sends it to anyone.
 - Entries are never changed. A session's log is kept until an owner deletes the session.
 
-Who is watching, and heartbeats, are live information. They are not in the log.
+Live information is not in the log. It arrives as `people`, the list of who is watching, and `seen`, the agents that just gave a sign of life.
 
 ## 4. Status
 
@@ -88,18 +92,20 @@ Who is watching, and heartbeats, are live information. They are not in the log.
 | `failed` | Its last task failed. Takes new ones, unless `ended` is true |
 | `stopped` | Ended by a `stop` command. Final |
 
-Only the connector sets a status. The server and boards **must not** guess one.
+Only the connector sets a status, and only with a `status` event. The server and boards **must not** guess one.
 
-**Being offline is not a status.** A connector sends a heartbeat every 10 seconds. After 30 seconds without one, or as soon as its connection closes, the server marks its agents offline. A board then shows, for example, "offline, last known: working".
+**Being offline is not a status.** Every 10 seconds, and right after joining, a connector sends `heartbeat` with the ids of its `agents`. Events count as a sign of life too. The server marks an agent offline after 30 seconds without either, or as soon as the connection closes. A board then shows, for example, "offline, last known: working".
 
 ## 5. Events
 
-A connector sends `events` with one or more events, each with `id`, `agent`, `type` and `data`. It keeps them until the server confirms them, sends one batch at a time, and sends unconfirmed ones again after reconnecting. The server stores a repeated `id` once.
+A connector sends `events` with 1 to 100 events, each with `id`, `agent`, `type` and `data`. It keeps them until the server confirms them, sends one batch at a time, and sends unconfirmed ones again after reconnecting. The server stores a repeated `id` once.
+
+The reply lists the `accepted` ids and the `rejected` events, each with an error code. Only `slow_down` is worth sending again, after `retry_after_ms`. The others will never be accepted.
 
 | Type | Data | When |
 |---|---|---|
-| `registered` | agent fields | First event of every agent |
-| `status` | `status`, optional `ended` | The status changed |
+| `registered` | `name`, optional `role`, `instructions`, `task`, `status`, `can` | First event of every agent |
+| `status` | `status`, optional `ended` | The status changed. `ended` is true if a failed agent is gone for good. `stopped` always ends it, and nothing is accepted after that |
 | `step` | `summary`, optional `tool` | The agent used a tool or moved on |
 | `message` | `text` | The agent wrote something |
 | `finding` | `text`, optional `level`: `info`, `warning`, `problem` | A result worth keeping |
@@ -107,9 +113,9 @@ A connector sends `events` with one or more events, each with `id`, `agent`, `ty
 | `input_closed` | `request_id`, `reason` | The question no longer needs an answer |
 | `changed` | any of `role`, `instructions`, `task` | The agent has taken on the new value |
 | `finished` | optional `summary` | The task ended well |
-| `failed` | `reason`, `ended` | The task failed. `ended` is true if the agent is gone |
+| `failed` | `reason` | The task failed |
 
-If a connector restarts and an agent didn't survive, it **must** report `failed` with `ended: true` for that agent.
+If a connector restarts and an agent didn't survive, it **must** report the status `failed` with `ended: true` for that agent.
 
 The server writes `agent_online`, `agent_offline` and `command` entries itself.
 
@@ -172,7 +178,7 @@ Every change is a `command` entry in the log. The first one holds the whole comm
   "id": "c2a4d7de-93a1-4d0f-8a53-6b1f0c9e7d02",
   "at": "2027-01-04T10:15:04.000Z",
   "agent": "a1f4c2d8-2f0b-4b53-9a53-0f4c1f6f0b11",
-  "by": { "kind": "connector", "id": "mac-studio" },
+  "by": { "kind": "connector", "id": "3f0d6c1e-5b1a-4a0e-9d55-2f1c8e0b7a44", "name": "mac-studio" },
   "type": "command",
   "data": { "command": "0f7b3c52-6f3e-4b36-8a0f-7b1f0a3a9c21", "state": "applied" }
 }
@@ -220,7 +226,7 @@ The first `answer` for a `request_id` wins. While it is on its way or applied, o
 
 - A person's role applies to the whole workspace.
 - The server **must** look up the role for every command, not trust the token. Removing someone works at once and closes their connections.
-- People and connectors use different kinds of token. Both last one hour and are renewed over the open connection. A connection whose token has run out is closed.
+- People and connectors use different kinds of token. Both last one hour. `renew` returns a new token and keeps the channel open for another hour. Otherwise the server sends `closing` and closes it.
 - An owner creates a named key for each connector. It can only be exchanged for connector tokens, and can be revoked.
 - Refused attempts to send a command are logged too.
 - Session events travel only through this protocol. The server **must** reject `session:` channels in the general publish API, so nobody can forge an event.
@@ -241,7 +247,7 @@ Starting values, to be adjusted after real use.
 | One event or command | 16 KB |
 | Events from one agent | 20 per second, bursts of 100 |
 | Commands from one person | 5 per second |
-| Agents in one session | 200 |
+| Live agents in one session | 200 |
 
 A connector shortens long text and sets `truncated: true`. Over the rate, the server replies `slow_down` with `retry_after_ms`. A connector that falls behind may drop `step` events only, and reports how many in the next step's `skipped`.
 
@@ -257,6 +263,9 @@ Failed requests get `{ "error": "<code>", "message": "<text>" }`. Refused delive
 | `invalid` | Missing or wrong fields |
 | `too_large` | Over the size limit |
 | `slow_down` | Over the rate limit |
+| `too_many_agents` | The session is full |
+| `token_expired` | Connect again with a new token |
+| `unavailable` | The server can't do it right now. Safe to send again |
 | `id_reused` | This id was used with different content |
 | `unsupported` | This agent can't do that |
 | `wrong_state` | Such as `resume` when it isn't paused |
