@@ -78,6 +78,7 @@ function ask({ title, text = '', fields = [], yes, danger }) {
   if (danger) $('dialog-no').focus();
   return new Promise((resolve) => {
     box.onclose = () => {
+      if (box.open) return; // late news about the previous dialog, which was cancelled
       const values = Object.fromEntries([...box.querySelectorAll('[name]')].map((f) => [f.name, f.value.trim()]));
       if (back?.isConnected) back.focus();
       const complete = fields.every((f) => f.optional || values[f.id]);

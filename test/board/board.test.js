@@ -151,6 +151,10 @@ test('stopping asks first', async () => {
   await sara.until('it to close', "!document.getElementById('dialog').open");
   assert.equal(await sara.run(column('Mona')), 'paused');
   await stop();
+  // Cancelled and asked again in the same moment: the second answer must count
+  await press(sara, 'Mona', 'What Mona can do');
+  await sara.run("document.getElementById('dialog-no').click(); document.querySelector('#menu .stop').click()");
+  await new Promise((r) => setTimeout(r, 200)); // the browser reports the first closing late
   await button(sara, 'dialog-yes');
   await inBoth('Mona', 'ended');
   await isIn(omar, 'Omar B', 'working');
