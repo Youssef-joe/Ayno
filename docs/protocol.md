@@ -1,6 +1,6 @@
 # Ayno agent protocol, version 1
 
-> **Status: draft. The server and board described here are not built yet.**
+> **Status: draft.** The server and a [Claude Code connector](../connectors/claude-code/README.md) are built. The board is not.
 
 This is how people watch and steer AI agents through Ayno. It covers what connectors, the server and boards send each other. It works for any kind of agent.
 
@@ -109,9 +109,9 @@ The reply lists the `accepted` ids and the `rejected` events, each with an error
 | `step` | `summary`, optional `tool` | The agent used a tool or moved on |
 | `message` | `text` | The agent wrote something |
 | `finding` | `text`, optional `level`: `info`, `warning`, `problem` | A result worth keeping |
-| `needs_input` | `request_id`, `kind`, `prompt`, optional `choices` | The agent waits for a person. Each `request_id` is used once per agent. `kind` is `permission` or `question`. A permission has the choices `allow` and `deny` |
+| `needs_input` | `request_id`, `kind`, `prompt`, optional `choices` | The agent waits for a person. Each `request_id` is used once per agent. `kind` is `permission` or `question`. A permission has the choices `allow` and `deny`. If `truncated` is set, the connector refuses `allow` as `too_large` |
 | `input_closed` | `request_id`, `reason` | The question no longer needs an answer |
-| `changed` | any of `role`, `instructions`, `task` | The agent has taken on the new value |
+| `changed` | any of `role`, `instructions`, `task` | The agent has taken on the new value. A role without instructions sends `None` to replace old ones |
 | `finished` | optional `summary` | The task ended well |
 | `failed` | `reason` | The task failed |
 

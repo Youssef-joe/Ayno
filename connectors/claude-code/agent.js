@@ -1,155 +1,251 @@
 // Runs one Claude Code agent and lets a caller watch and steer it.
-// Prototype: in-process only, no server, no saved history.
+// Knows nothing about the server: connector.js passes its events on and hands it commands.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
+import { basename } from 'node:path';
 import { query as sdkQuery } from '@anthropic-ai/claude-agent-sdk';
+import { brief, clean, redact } from './private.js';
 
 const KILL_AFTER_MS = 8_000;
 // Longest pause. When a hook times out Claude Code blocks the tool call, it does not run it.
 const MAX_PAUSE_SECONDS = 24 * 60 * 60;
 
+/** The commands this agent supports. */
+export const CAN = ['instruct', 'assign_task', 'set_role', 'answer', 'pause', 'resume', 'stop'];
+
 /**
- * Emits 'event' ({ seq, at, type, ... }) and 'command' ({ id, state, ... }).
+ * Emits 'event' ({ type, data }), 'command' ({ id, state, reason }) and 'process' (pid).
+ * Event types, statuses and command states are those of docs/protocol.md.
  *
- * Command states: received > applied | refused | unknown.
  *   applied  Claude Code confirmed it. For an instruction this means the agent has read it,
  *            not that it obeyed.
  *   unknown  the process ended before confirming. Never retried automatically.
  */
 export class Agent extends EventEmitter {
   status = 'idle';
-  sessionId = null;
+  ended = false;
 
-  #seq = 0;
+  #phase = 'idle'; // the status without pauses and questions: idle, working, done or failed
   #commands = new Map(); // command id -> latest report
-  #unread = new Map(); // message uuid -> command id
-  #newRoles = new Map(); // command id -> role, until the agent has read it
+  #unread = new Map(); // message uuid -> { id, onRead }
   #run = null;
   #gate = null; // set while pausing or paused
   #running = new Set(); // tool calls let through that have not returned yet
+  #questions = new Map(); // request id -> what a person has to answer
   #options;
   #query;
   #killAfterMs;
 
-  constructor({ id = randomUUID(), name, role = '', options = {}, query = sdkQuery, killAfterMs = KILL_AFTER_MS }) {
+  constructor({ id = randomUUID(), name, role = '', instructions = '', task = '', options = {}, query = sdkQuery, killAfterMs = KILL_AFTER_MS }) {
     super();
-    Object.assign(this, { id, name, role });
+    Object.assign(this, { id, name, role, instructions, task });
     this.#options = options;
     this.#query = query;
     this.#killAfterMs = killAfterMs;
   }
 
-  start(task) {
+  start() {
     if (this.#run) throw new Error('Agent already started');
-    this.#event('registered', { name: this.name, role: this.role });
-    this.#launch(task);
+    const { name, role, instructions, task } = this;
+    this.#event('registered', { name, role, instructions, task, status: 'idle', can: CAN });
+    this.#launch();
   }
 
   /** Runs a command once per id. A repeated id returns the first report. */
-  async command({ id, type, text, role }) {
+  async command({ id, type, data = {} }) {
     if (this.#commands.has(id)) return this.#commands.get(id);
-    this.#report(id, 'received', { type });
+    this.#report(id, 'received');
     const handlers = {
-      instruct: () => this.#instruct(id, text),
+      instruct: () => this.#say(id, data.text, data.text, () => this.#setPhase('working')),
+      assign_task: () => this.#assignTask(id, data),
+      set_role: () => this.#setRole(id, data),
+      answer: () => this.#answer(id, data),
       pause: () => this.#pause(id),
       resume: () => this.#resume(id),
-      set_role: () => this.#setRole(id, role),
       stop: () => this.#stop(id),
     };
-    if (!Object.hasOwn(handlers, type)) return this.#report(id, 'refused', { reason: 'unknown command' });
-    if (!this.#run || this.#run.ending) return this.#report(id, 'refused', { reason: 'agent is not running' });
+    if (!Object.hasOwn(handlers, type)) return this.#report(id, 'refused', 'unsupported');
+    if (!this.#run || this.#run.ending) return this.#report(id, 'refused', 'agent_ended');
     await handlers[type]();
     return this.#commands.get(id);
   }
 
+  /** Ends the agent because the connector is closing, not because someone asked for it. */
+  async close(reason) {
+    if (!this.#run || this.#run.ending) return;
+    await this.#end();
+    this.#fail(reason);
+  }
+
   // Commands
 
-  #instruct(id, text) {
-    if (typeof text !== 'string' || !text.trim()) return this.#report(id, 'refused', { reason: 'empty instruction' });
+  /** Puts a message in the agent's conversation. Applied when Claude Code sends it back as read. */
+  #say(id, required, text, onRead, startTurn = true) {
+    if (typeof required !== 'string' || !required.trim()) return this.#report(id, 'refused', 'invalid');
     const uuid = randomUUID();
-    this.#unread.set(uuid, id);
-    this.#run.send(text, uuid); // reported as applied when Claude Code replays this uuid
+    this.#unread.set(uuid, { id, onRead });
+    this.#run.send(text, uuid, startTurn);
   }
 
-  #pause(id) {
-    if (this.#gate) return this.#report(id, 'refused', { reason: 'already paused' });
-    // Between turns nothing runs, but a new instruction must still hit the gate.
-    this.#closeGate(id);
-    if (this.status === 'idle') this.#hold();
-  }
-
-  #resume(id) {
-    if (!this.#gate) return this.#report(id, 'refused', { reason: 'not paused' });
-    const { commandId, held, before } = this.#gate;
-    if (!held) this.#report(commandId, 'refused', { reason: 'resumed before it took effect' });
-    this.#openGate();
-    this.#setStatus(before);
-    this.#report(id, 'applied');
+  #assignTask(id, { task }) {
+    this.#say(id, task, `Your new task: ${task}`, () => {
+      this.task = task;
+      this.#event('changed', { task });
+      this.#setPhase('working');
+    });
   }
 
   // Sent as a message, because its receipt is real. Restarting with a new system prompt was tried:
   // the agent kept its old role, and the tool call held during the restart was lost.
-  #setRole(id, role) {
-    if (typeof role !== 'string' || !role.trim()) return this.#report(id, 'refused', { reason: 'empty role' });
-    const uuid = randomUUID();
-    this.#unread.set(uuid, id);
-    this.#newRoles.set(id, role);
-    // An idle agent only takes note of it; it doesn't start working.
-    this.#run.send(`Your role has changed. It replaces any earlier role. New role: ${role}`, uuid, this.status !== 'idle');
+  #setRole(id, { role, instructions }) {
+    const text = ['Your role has changed. It replaces any earlier role.', `New role: ${role}`, instructions].filter(Boolean).join('\n');
+    this.#say(id, role, text, () => {
+      // Old instructions no longer count, and the protocol has no empty value to say so
+      this.#event('changed', { role, instructions: instructions || (this.instructions && 'None') });
+      Object.assign(this, { role, instructions });
+    }, this.#phase === 'working'); // an idle agent only takes note of it
+  }
+
+  #pause(id) {
+    if (this.#gate) return this.#report(id, 'refused', 'wrong_state');
+    const gate = { commandId: id, held: false, waiting: 0 };
+    gate.opened = new Promise((r) => (gate.open = r));
+    this.#gate = gate;
+    this.#holdIfQuiet();
+  }
+
+  #resume(id) {
+    if (!this.#gate) return this.#report(id, 'refused', 'wrong_state');
+    if (!this.#gate.held) this.#report(this.#gate.commandId, 'refused', 'resumed before it took effect');
+    this.#openGate();
+    this.#refresh();
+    this.#report(id, 'applied');
   }
 
   async #stop(id) {
     await this.#end();
-    this.#setStatus('stopped');
-    this.#event('stopped');
+    this.ended = true;
+    this.status = 'stopped';
+    this.#event('status', { status: 'stopped' });
     this.#report(id, 'applied');
   }
 
   // Pause gate: every tool call passes through a PreToolUse hook, including pre-approved ones.
-
-  #closeGate(commandId) {
-    const gate = { commandId, held: false, waiting: 0, before: this.status };
-    gate.opened = new Promise((r) => (gate.open = r));
-    this.#gate = gate;
-  }
 
   #openGate() {
     this.#gate?.open();
     this.#gate = null;
   }
 
-  // Parallel tool calls: one can wait here while another still runs. That is not a safe point yet.
+  // A safe point: between turns, or every open tool call is waiting here or for a person.
   #holdIfQuiet() {
-    if (this.#gate?.waiting && !this.#running.size) this.#hold();
-  }
-
-  #hold() {
     const gate = this.#gate;
-    if (gate.held) return;
+    if (!gate || gate.held || this.#running.size) return;
+    if (this.#phase === 'working' && !gate.waiting && !this.#questions.size) return;
     gate.held = true;
-    this.#setStatus('paused');
+    this.#refresh();
     this.#report(gate.commandId, 'applied');
   }
 
-  #beforeTool = async ({ tool_name }, toolUseId, { signal } = {}) => {
+  /** Waits until nobody holds the agent. False if the call was cancelled meanwhile. */
+  async #pass(signal) {
     while (this.#gate) {
-      this.#gate.waiting++;
+      const gate = this.#gate;
+      gate.waiting++;
       this.#holdIfQuiet();
-      await Promise.race([this.#gate.opened, new Promise((r) => signal?.addEventListener('abort', r, { once: true }))]);
-      if (signal?.aborted) return {};
+      await Promise.race([gate.opened, aborted(signal)]);
+      gate.waiting--;
+      if (signal?.aborted) return false;
     }
+    return !signal?.aborted;
+  }
+
+  #beforeTool = async ({ tool_name }, toolUseId, { signal } = {}) => {
+    if (!await this.#pass(signal)) return {};
     // A subagent's own calls are tracked one by one; the call that started it stays open throughout.
     if (toolUseId && !['Agent', 'Task'].includes(tool_name)) this.#running.add(toolUseId);
     return {}; // no opinion: the agent's own permission rules still decide
   };
 
+  // Questions. Claude Code only asks when its own rules don't already allow or forbid the call.
+
+  #canUseTool = async (tool, input, { signal, toolUseID, title, decisionReason } = {}) => {
+    this.#running.delete(toolUseID); // it waits for a person, so it isn't running
+    let result;
+    if (tool === 'AskUserQuestion') {
+      const answers = {};
+      for (const { question, options = [], multiSelect } of input.questions) {
+        const lines = options.map((o) => `- ${o.label}: ${o.description}`);
+        if (multiSelect) lines.push('More than one can be chosen. Send them as text.');
+        const reply = await this.#ask({ kind: 'question', prompt: [question, ...lines].join('\n'), choices: options.map((o) => redact(o.label)) }, signal);
+        if (!reply) break;
+        const chosen = options.find((o) => redact(o.label) === reply.choice)?.label ?? reply.choice;
+        answers[question] = [chosen, reply.text].filter(Boolean).join('. ');
+      }
+      if (Object.keys(answers).length === input.questions.length) result = { behavior: 'allow', updatedInput: { ...input, answers } };
+    } else {
+      const reply = await this.#ask({ kind: 'permission', prompt: describe(tool, input, title, decisionReason), choices: ['allow', 'deny'] }, signal);
+      // Covers this one call. The rules that would allow later calls are never passed on.
+      if (reply?.choice === 'allow') result = { behavior: 'allow', updatedInput: input };
+      else if (reply) result = { behavior: 'deny', message: reply.text || 'A person refused this.' };
+    }
+    if (result?.behavior === 'allow') this.#running.add(toolUseID);
+    return result ?? { behavior: 'deny', message: 'Nobody answered.' };
+  };
+
+  /** Resolves to the answer once the agent may have it, or null if it is no longer needed. */
+  async #ask(data, signal) {
+    if (this.#run.ending || signal?.aborted) return null;
+    const requestId = randomUUID();
+    const sent = clean(data);
+    const question = { kind: data.kind, truncated: sent.truncated, commandId: null };
+    const answered = new Promise((r) => (question.resolve = r));
+    this.#questions.set(requestId, question);
+    this.#event('needs_input', { request_id: requestId, ...sent });
+    this.#holdIfQuiet();
+    this.#refresh();
+
+    const reply = await Promise.race([answered, aborted(signal)]);
+    if (reply && await this.#pass(signal) && !this.#run.ending) {
+      this.#questions.delete(requestId);
+      this.#refresh();
+      this.#report(question.commandId, 'applied');
+      return reply;
+    }
+    this.#dropQuestion(requestId, 'withdrawn');
+    this.#refresh();
+    return null;
+  }
+
+  #answer(id, { request_id, choice, text }) {
+    const question = this.#questions.get(request_id);
+    if (!question) return this.#report(id, 'refused', 'not_found');
+    if (question.commandId) return this.#report(id, 'refused', 'already_answered');
+    if (question.kind === 'permission') {
+      if (!['allow', 'deny'].includes(choice)) return this.#report(id, 'refused', 'invalid');
+      // Nobody can approve what they couldn't see
+      if (choice === 'allow' && question.truncated) return this.#report(id, 'refused', 'too_large');
+    }
+    question.commandId = id;
+    question.resolve({ choice, text });
+  }
+
+  #dropQuestion(requestId, reason) {
+    const question = this.#questions.get(requestId);
+    if (!question) return;
+    this.#questions.delete(requestId);
+    if (question.commandId) this.#report(question.commandId, 'refused', 'not_found');
+    this.#event('input_closed', { request_id: requestId, reason });
+    question.resolve(null);
+  }
+
   // Process
 
-  #launch(prompt) {
+  #launch() {
     const inbox = [];
     let wake = () => {};
-    const run = { ending: false, child: null };
+    const run = { ending: false, child: null, errors: '' };
     run.send = (text, uuid = randomUUID(), startTurn = true) => {
       inbox.push({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null, uuid, priority: 'next', client_composed: true, ...(!startTurn && { shouldQuery: false }) });
       wake();
@@ -164,13 +260,16 @@ export class Agent extends EventEmitter {
 
     const { hooks = {}, extraArgs = {}, ...rest } = this.#options;
     this.#run = run;
-    run.send(prompt);
-    this.#setStatus('working');
+    if (this.task) {
+      run.send(this.task);
+      this.#setPhase('working');
+    }
     run.stream = this.#query({
       prompt: input(),
       options: {
         ...rest,
-        systemPrompt: { type: 'preset', preset: 'claude_code', append: this.role && `Your starting role: ${this.role}\nA later message may give you a new role. The latest one counts.` },
+        systemPrompt: { type: 'preset', preset: 'claude_code', append: this.role && [`Your starting role: ${this.role}`, this.instructions, 'A later message may give you a new role. The latest one counts.'].filter(Boolean).join('\n') },
+        canUseTool: this.#canUseTool,
         // Makes Claude Code send each message back at the moment it reads it.
         extraArgs: { ...extraArgs, 'replay-user-messages': null },
         hooks: {
@@ -179,7 +278,9 @@ export class Agent extends EventEmitter {
         },
         spawnClaudeCodeProcess: ({ command, args, cwd, env, signal }) => {
           // Own process group, so stopping also reaches commands the agent started.
-          run.child = spawn(command, args, { cwd, env, signal, stdio: ['pipe', 'pipe', 'ignore'], detached: true });
+          run.child = spawn(command, args, { cwd, env, signal, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
+          run.child.stderr.on('data', (chunk) => { run.errors = (run.errors + chunk).slice(-2_000); });
+          if (run.child.pid) this.emit('process', run.child.pid);
           run.exited = new Promise((r) => { run.child.once('exit', r); run.child.once('error', r); });
           return run.child;
         },
@@ -197,10 +298,15 @@ export class Agent extends EventEmitter {
     }
     if (run.ending) return;
     // Nobody asked for this: Claude Code exited on its own.
-    run.ending = true;
-    this.#abandon();
-    this.#setStatus('failed');
-    this.#event('failed', { reason: error?.message ?? 'Claude Code exited' });
+    await this.#end();
+    this.#fail([error?.message ?? 'Claude Code exited', run.errors.trim()].filter(Boolean).join('\n'));
+  }
+
+  #fail(reason) {
+    this.#event('failed', { reason });
+    this.ended = true;
+    this.status = 'failed';
+    this.#event('status', { status: 'failed', ended: true });
   }
 
   async #end() {
@@ -221,11 +327,11 @@ export class Agent extends EventEmitter {
 
   #abandon() {
     this.#running.clear();
-    const reason = 'agent ended before confirming';
-    for (const id of this.#unread.values()) this.#report(id, 'unknown', { reason });
+    // The agent was given these. Whether it read them, nobody knows.
+    for (const { id } of this.#unread.values()) this.#report(id, 'unknown', 'agent_ended');
     this.#unread.clear();
-    this.#newRoles.clear();
-    if (this.#gate && !this.#gate.held) this.#report(this.#gate.commandId, 'refused', { reason });
+    for (const id of [...this.#questions.keys()]) this.#dropQuestion(id, 'agent_ended');
+    if (this.#gate && !this.#gate.held) this.#report(this.#gate.commandId, 'refused', 'agent_ended');
     this.#openGate();
   }
 
@@ -238,57 +344,70 @@ export class Agent extends EventEmitter {
       this.#holdIfQuiet();
     }
     if (message.parent_tool_use_id) return;
-    if (message.session_id) this.sessionId = message.session_id;
 
     if (message.type === 'user' && message.isReplay) {
-      const id = this.#unread.get(message.uuid);
-      if (!id) return;
+      const read = this.#unread.get(message.uuid);
+      if (!read) return;
       this.#unread.delete(message.uuid);
-      if (this.#newRoles.has(id)) {
-        this.role = this.#newRoles.get(id);
-        this.#newRoles.delete(id);
-        this.#event('role', { role: this.role });
-      } else if (this.#gate) {
-        this.#gate.before = 'working';
-      } else {
-        this.#setStatus('working');
-      }
-      this.#report(id, 'applied');
+      read.onRead();
+      this.#report(read.id, 'applied');
     } else if (message.type === 'assistant') {
       for (const block of message.message.content) {
-        if (block.type === 'text') this.#event('message', { text: block.text });
-        // Tool name only: inputs and outputs can hold secrets.
-        if (block.type === 'tool_use') this.#event('step', { tool: block.name });
+        if (block.type === 'text' && block.text.trim()) this.#event('message', { text: block.text });
+        if (block.type === 'tool_use' && block.name !== 'AskUserQuestion') this.#event('step', { tool: block.name, summary: summarise(block) });
       }
     } else if (message.type === 'result') {
-      if ((this.#gate?.before ?? this.status) === 'idle') return; // only took note of a role
+      if (this.#phase !== 'working') return; // only took note of a role
       const ok = message.subtype === 'success' && !message.is_error;
-      this.#event(ok ? 'finished' : 'failed', ok ? {} : { reason: message.subtype });
-      if (this.#gate) {
-        this.#gate.before = 'idle';
-        this.#hold();
-      } else {
-        this.#setStatus('idle');
-      }
+      this.#event(ok ? 'finished' : 'failed', ok ? {} : { reason: message.is_error && message.result ? message.result : message.subtype });
+      this.#setPhase(ok ? 'done' : 'failed');
+      this.#holdIfQuiet();
     }
   }
 
   // Output
 
-  #setStatus(status) {
+  #setPhase(phase) {
+    this.#phase = phase;
+    this.#refresh();
+  }
+
+  #refresh() {
+    if (this.#run?.ending) return;
+    const open = [...this.#questions.values()].some((q) => !q.commandId);
+    const status = this.#gate?.held ? 'paused' : open ? 'waiting' : this.#phase;
     if (status === this.status) return;
     this.status = status;
     this.#event('status', { status });
   }
 
-  #event(type, data = {}) {
-    this.emit('event', { seq: ++this.#seq, at: new Date().toISOString(), agent: this.id, type, ...data });
+  #event(type, data) {
+    this.emit('event', { type, data: clean(data) });
   }
 
-  #report(id, state, extra = {}) {
-    const report = { ...this.#commands.get(id), id, agent: this.id, state, at: new Date().toISOString(), ...extra };
+  #report(id, state, reason) {
+    const report = { id, state, ...(reason && { reason }) };
     this.#commands.set(id, report);
     this.emit('command', report);
     return report;
   }
+}
+
+const aborted = (signal) => new Promise((resolve) => {
+  if (signal?.aborted) resolve(null);
+  signal?.addEventListener('abort', () => resolve(null), { once: true });
+});
+
+/** Everything the agent wants to do, so a person can judge it. */
+function describe(tool, input, title, reason) {
+  const fields = Object.entries(input).map(([key, value]) => `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`);
+  return [title ?? `Claude wants to use ${tool}`, ...fields, reason && `Why it asks: ${reason}`].filter(Boolean).join('\n');
+}
+
+/** What a step was about, without its input: that can hold private data. */
+function summarise({ name, input = {} }) {
+  const file = input.file_path ?? input.notebook_path;
+  if (typeof file === 'string') return brief(`${name} ${basename(file)}`);
+  if (typeof input.description === 'string' && input.description.trim()) return brief(input.description);
+  return brief(`Used ${name}`);
 }

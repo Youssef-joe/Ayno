@@ -46,6 +46,38 @@ jobs:
       - run: npm ci --omit=optional
       - run: npm test
 
+  connector-with-server:
+    runs-on: ubuntu-latest
+    env:
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+        ports: ["5432:5432"]
+      redis:
+        image: redis:7
+        options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: "1.17"
+          otp-version: "27"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: mix setup
+      - run: npm ci --omit=optional
+        working-directory: connectors/claude-code
+      - run: npm run test:server
+        timeout-minutes: 5
+        working-directory: connectors/claude-code
+
   go:
     runs-on: ubuntu-latest
     strategy:
