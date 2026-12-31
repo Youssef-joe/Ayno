@@ -14,6 +14,8 @@ defmodule Polyglot.Application do
       Polyglot.EventPipeline,
       {Polyglot.CircuitBreaker, :processor_breaker},
       Polyglot.HealthCheck,
+      {Registry, keys: :unique, name: Polyglot.Sessions.Registry},
+      {DynamicSupervisor, name: Polyglot.Sessions.Supervisor, strategy: :one_for_one},
       Polyglot.Gateway.Endpoint
     ]
 

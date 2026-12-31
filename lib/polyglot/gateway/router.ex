@@ -28,6 +28,14 @@ defmodule Polyglot.Gateway.Router do
 
   @processor_timeout 5000
 
+  forward "/apps/:app_id/agents", to: Polyglot.Gateway.AgentRouter
+
+  # Session events only come from connectors, see docs/protocol.md
+  post "/apps/:app_id/channels/:channel/publish" when binary_part(channel, 0, 8) == "session:" do
+    _ = app_id
+    send_error(conn, 400, "'session:' channels are reserved")
+  end
+
   # Publish event to channel
   post "/apps/:app_id/channels/:channel/publish" do
     Logger.info("Publish request - app: #{app_id}, channel: #{channel}")

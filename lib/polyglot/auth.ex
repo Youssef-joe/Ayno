@@ -4,17 +4,30 @@ defmodule Polyglot.Auth do
   @token_ttl 3600
   @legacy_token_prefix "valid_token_"
 
-  def verify_token(token, app_id) when is_binary(token) and is_binary(app_id) and app_id != "" do
+  @doc "Checks a person's token. Connector tokens are refused, so they only work on /agents."
+  def verify_token(token, app_id) do
+    case verify_claims(token, app_id) do
+      {:ok, %{"kind" => "connector"}} -> {:error, :invalid_token}
+      {:ok, claims} -> {:ok, claims["sub"]}
+      error -> error
+    end
+  end
+
+  @doc "Checks a person's or a connector's token and returns its claims."
+  def verify_claims(token, app_id)
+      when is_binary(token) and is_binary(app_id) and app_id != "" do
     case decode_token(token, app_id) do
       {:ok, claims} ->
         user_id = claims["sub"]
 
         with :ok <- validate_claims(claims, app_id),
              :ok <- maybe_validate_tenant(app_id),
-             :ok <- maybe_validate_user_record(app_id, user_id),
+             :ok <- validate_subject(claims, app_id),
              :ok <- validate_session(app_id, user_id, claims) do
-          Polyglot.Operational.touch_user_last_seen(app_id, user_id)
-          {:ok, user_id}
+          if claims["kind"] != "connector",
+            do: Polyglot.Operational.touch_user_last_seen(app_id, user_id)
+
+          {:ok, claims}
         else
           {:error, reason} ->
             Logger.warning("Token rejected for app #{app_id}: #{inspect(reason)}")
@@ -31,9 +44,7 @@ defmodule Polyglot.Auth do
       {:error, :token_error}
   end
 
-  def verify_token(_, _) do
-    {:error, :invalid_token}
-  end
+  def verify_claims(_, _), do: {:error, :invalid_token}
 
   def verify_app_key(conn, app_id) when is_binary(app_id) and app_id != "" do
     case maybe_validate_tenant(app_id) do
@@ -71,6 +82,18 @@ defmodule Polyglot.Auth do
 
   def generate_token(user_id, app_id)
       when is_binary(user_id) and user_id != "" and is_binary(app_id) and app_id != "" do
+    issue(user_id, app_id, %{})
+  end
+
+  def generate_token(_, _), do: {:error, :invalid_arguments}
+
+  @doc "Creates a token that can only report on agents."
+  def generate_connector_token(connector_id, app_id),
+    do: issue(connector_id, app_id, %{"kind" => "connector"})
+
+  def token_ttl, do: @token_ttl
+
+  defp issue(user_id, app_id, extra) do
     session_id = "sess_" <> Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
     now = System.system_time(:second)
 
@@ -82,6 +105,8 @@ defmodule Polyglot.Auth do
       "iat" => now
     }
 
+    claims = Map.merge(claims, extra)
+
     with :ok <- Polyglot.SessionStore.put_session(app_id, session_id, user_id, @token_ttl) do
       Joken.Signer.sign(claims, signer())
     else
@@ -90,8 +115,6 @@ defmodule Polyglot.Auth do
         {:error, :session_unavailable}
     end
   end
-
-  def generate_token(_, _), do: {:error, :invalid_arguments}
 
   @doc "Whether unauthenticated development shortcuts are enabled."
   def allow_dev_auth?, do: Keyword.get(auth_config(), :allow_dev_auth, false)
@@ -158,6 +181,12 @@ defmodule Polyglot.Auth do
         end
     end
   end
+
+  defp validate_subject(%{"kind" => "connector", "sub" => id}, app_id) do
+    if Polyglot.Sessions.connector_by_id(app_id, id), do: :ok, else: {:error, :key_revoked}
+  end
+
+  defp validate_subject(claims, app_id), do: maybe_validate_user_record(app_id, claims["sub"])
 
   defp maybe_validate_user_record(_app_id, nil), do: {:error, :missing_user_id}
 
