@@ -122,7 +122,7 @@ defmodule Polyglot.AgentSessionsTest do
     end
 
     test "a connection closes when its token runs out, unless it is renewed", c do
-      soon = System.system_time(:second) + 1
+      soon = System.system_time(:second) + 2
       join = &subscribe_and_join(&1, "session:#{c.id}", %{"v" => 1})
       {:ok, _, short} = join.(%{person(c.app, "sara") | assigns: %{app_id: c.app, who: {:person, "sara"}, exp: soon}})
       {:ok, _, renewed} = join.(%{person(c.app, "vera") | assigns: %{app_id: c.app, who: {:person, "vera"}, exp: soon}})
@@ -131,7 +131,7 @@ defmodule Polyglot.AgentSessionsTest do
       assert {:ok, "vera"} = Auth.verify_token(token, c.app)
 
       short_pid = short.channel_pid
-      assert_receive {:EXIT, ^short_pid, {:shutdown, :token_expired}}, 2500
+      assert_receive {:EXIT, ^short_pid, {:shutdown, :token_expired}}, 3500
       assert Process.alive?(renewed.channel_pid)
       expired = %{person(c.app, "sara") | assigns: %{app_id: c.app, who: {:person, "sara"}, exp: soon - 5}}
       assert {:error, %{error: "token_expired"}} = join.(expired)

@@ -77,6 +77,8 @@ jobs:
       - run: npm run test:server
         timeout-minutes: 5
         working-directory: connectors/claude-code
+      - run: node --test test/board/*.test.js
+        timeout-minutes: 5
 
   go:
     runs-on: ubuntu-latest

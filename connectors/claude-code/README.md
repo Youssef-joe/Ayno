@@ -2,7 +2,7 @@
 
 Starts Claude Code agents on your machine and connects them to an [Ayno agent session](../../docs/agent-sessions.md). People in that session see what each agent does and can instruct it, give it a new task or role, answer its questions, pause it, resume it or stop it.
 
-It only connects outwards and opens no port. There is no board yet, so for now you watch and send commands with a Phoenix client.
+It only connects outwards and opens no port. People watch and send commands on the [board](../../docs/board.md).
 
 ## Start
 

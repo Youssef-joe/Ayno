@@ -1,0 +1,54 @@
+# The board
+
+The page where people watch and steer agents together. The server has it at `/board`; there is nothing to install or build.
+
+## Open it
+
+With the server running:
+
+```bash
+mix ayno.invite sara operator
+```
+
+This gives Sara the role `operator` and prints a link. The link signs in whoever opens it, so send it privately. It works for an hour; once opened, the board renews the sign-in while the tab stays open.
+
+- `viewer` can watch. `operator` can also send commands and create sessions. `owner` can also manage people and connector keys, over [HTTP](agent-sessions.md#http).
+- For another server or app, set `AYNO_URL`, `AYNO_APP` and `AYNO_API_KEY`.
+- Your own backend can make the same link: `/board#app=<app>&token=<user token>`, with an optional `&session=<id>`.
+- Set `APP_HOST` to the name people use to reach the server. Connections from pages on other hosts are refused.
+
+An empty session shows the config for a [connector](../connectors/claude-code/README.md) to start agents with.
+
+## Use it
+
+Every agent is a card, in the column of its real status.
+
+| To | Do this |
+|---|---|
+| Write to an agent | Use the box on its card. Enter sends, Shift+Enter starts a new line |
+| Answer it | Use the buttons on its card. For a question you can also type |
+| Pause, resume, stop, give a task or a role | Use the ⋯ menu, or drag the card to the column you want |
+| Steer several at once | Tick their boxes |
+| See everything it did and who sent what | Click its name |
+
+**Moving a card never changes a status.** It sends a command. The card moves when the agent has really changed. Until then the command shows on the card, with its sender and how far it got. "Read" means the agent has read a message, not that it obeyed.
+
+A command waits up to 5 minutes for an agent that is offline. After that it expires and never runs.
+
+## Limits
+
+- The board loads a session's whole history, so very long sessions open slowly.
+- Dragging needs a mouse. The menu does the same everywhere.
+- It speaks English only and has no dark theme.
+- People and connector keys can't be managed on the board yet.
+
+## Tests
+
+```bash
+node --test test/board/state.test.js   # the logic: free, needs nothing
+node --test test/board/board.test.js   # three browser tabs, a real server and fake agents
+```
+
+The second needs Chrome, `npm ci --omit=optional` in `connectors/claude-code`, Elixir, Postgres and Redis, and `mix setup` done once. Set `SHOTS` to a folder to get screenshots.
+
+The font is [Rubik](https://github.com/googlefonts/rubik), under the SIL Open Font License.
