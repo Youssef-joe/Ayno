@@ -29,7 +29,7 @@ An agent has these fields:
 | `instructions` | What the role means for this agent. Optional |
 | `task` | What it is working on. Optional |
 | `status` | See section 4 |
-| `can` | The commands it supports, such as `["instruct", "stop"]` |
+| `can` | The commands it supports, such as `["instruct", "stop"]`. The server refuses all others |
 | `ended` | True once the agent is gone for good. An ended agent is never online |
 | `online` | Whether its connector is connected. Set by the server |
 | `last_seen` | Last sign of life. Set by the server |
@@ -52,7 +52,7 @@ Everything goes over the WebSocket at `/agents`, opened with `app_id` and `token
 
 New entries then arrive as `entry` messages. A board **must** apply them in order, ignore numbers it already has, and send `catch_up` if it sees a gap.
 
-**Connectors don't read the log.** A connector joins without `after`, and the reply holds its open deliveries (section 6) instead of `agents` and `entries`.
+**Connectors don't read the log.** A connector joins without `after`, and the reply holds its open `deliveries` (section 6) instead of `agents` and `entries`.
 
 Creating sessions, people and keys is done over HTTP and isn't covered here.
 
@@ -109,7 +109,7 @@ The reply lists the `accepted` ids and the `rejected` events, each with an error
 | `step` | `summary`, optional `tool` | The agent used a tool or moved on |
 | `message` | `text` | The agent wrote something |
 | `finding` | `text`, optional `level`: `info`, `warning`, `problem` | A result worth keeping |
-| `needs_input` | `request_id`, `kind`, `prompt`, optional `choices` | The agent waits for a person. `kind` is `permission` or `question`. A permission has the choices `allow` and `deny` |
+| `needs_input` | `request_id`, `kind`, `prompt`, optional `choices` | The agent waits for a person. Each `request_id` is used once per agent. `kind` is `permission` or `question`. A permission has the choices `allow` and `deny` |
 | `input_closed` | `request_id`, `reason` | The question no longer needs an answer |
 | `changed` | any of `role`, `instructions`, `task` | The agent has taken on the new value |
 | `finished` | optional `summary` | The task ended well |
@@ -121,7 +121,7 @@ The server writes `agent_online`, `agent_offline` and `command` entries itself.
 
 ## 6. Commands
 
-A person sends `command`:
+A person sends `command`. The reply lists the state for each agent:
 
 ```json
 {
@@ -138,7 +138,7 @@ A person sends `command`:
 | `instruct` | `text` | The agent has read it. This does not mean it obeyed |
 | `assign_task` | `task` | The agent has read it |
 | `set_role` | `role`, optional `instructions` | The agent has read it. An idle agent doesn't start working |
-| `answer` | `request_id`, and `choice` or `text` | The agent has the answer |
+| `answer` | `request_id`, and `choice` or `text`. For one agent only | The agent has the answer |
 | `pause` | none | The agent is held at a safe point. A running command is never frozen |
 | `resume` | none | The agent is released |
 | `stop` | none | The agent's process has ended |
@@ -147,7 +147,7 @@ There is no command to run a shell command, approve future tool calls or change 
 
 ### Targets
 
-`target` is `{ "agents": ["<id>", "..."] }` or `{ "role": "<role>" }`. A role matches the whole label, ignoring case. The server works out the agents once, when it accepts the command. Agents that take the role later don't get it.
+`target` is `{ "agents": ["<id>", "..."] }` or `{ "role": "<role>" }`. A role matches the whole label, ignoring case. The server works out the agents once, when it accepts the command. If a role matches no live agent, or an id is unknown, the whole command is refused as `not_found`. Agents that take the role later don't get it.
 
 Each agent then has its own **delivery** with its own state. One can be applied while another is refused.
 
@@ -190,25 +190,37 @@ A board **must not** show `applied` until that entry arrives.
 
 ### Running a command at most once
 
-1. The server stores the command as `sent` and gives it to the connector.
+1. The server stores the command as `sent` and gives it to the connector as a `delivery`. The same delivery can arrive more than once.
 2. The connector writes it to its own journal on disk, then reports `received`.
-3. The server confirms, or replies `expired`. The connector **must not** run it without that confirmation.
+3. The server confirms, or replies with an error such as `expired`. The connector **must not** run it without that confirmation.
 4. The connector notes in its journal that it is starting, runs it, notes the result and reports it.
+
+A connector reports with `report`, and repeats a report until it gets a reply:
+
+```json
+{
+  "command": "0f7b3c52-6f3e-4b36-8a0f-7b1f0a3a9c21",
+  "agent": "a1f4c2d8-2f0b-4b53-9a53-0f4c1f6f0b11",
+  "state": "applied"
+}
+```
+
+`refused` and `unknown` may add a `reason`.
 
 A repeated command id **must not** run again; the sender gets the current states back. The same id with different content is refused as `id_reused`.
 
-After reconnecting, the server gives the connector every delivery still in `sent` or `received`. For each one the connector looks in its journal:
+When a connector joins, the reply holds every delivery still in `sent` or `received`, and those the server marked `unknown`. For each one the connector looks in its journal:
 
 - **Not there:** treat it as new.
 - **Finished:** report the result again.
 - **Received but not started:** ask for confirmation again, then run it.
 - **Started, with no result:** report `unknown`. It **must not** run it again.
 
-If a connector stays away for 10 minutes, the server marks its `received` deliveries `unknown`. If the connector returns and its journal has the answer, `unknown` becomes `applied` or `refused`. All other end states are final.
+If a connector stays away for 10 minutes, the server marks its `received` deliveries `unknown`. If the connector returns and its journal has the answer, `unknown` becomes `applied` or `refused`. If it had not started yet, it is too late: the server replies `expired` and marks the delivery `refused`. An `unknown` reported by the connector itself is final, like all other end states.
 
 ### Order
 
-A connector handles one agent's commands in log order, with one exception: **`stop` goes first.** Commands the agent was never given are then refused as `agent_ended`. Those it was given but didn't confirm become `unknown`.
+A connector handles one agent's commands in log order, with one exception: **`stop` goes first.** Commands the agent was never given are then refused as `agent_ended`. Those it was given but didn't confirm become `unknown`. When an agent ends for any other reason, the server refuses what was still `sent`, and the connector reports on the rest.
 
 ### Answers
 
@@ -271,6 +283,8 @@ Failed requests get `{ "error": "<code>", "message": "<text>" }`. Refused delive
 | `wrong_state` | Such as `resume` when it isn't paused |
 | `already_answered` | Someone answered first |
 | `agent_ended` | The agent is stopped or gone |
+| `expired` | Too late. The connector must not run it |
+| `connector_away` | Reason for `unknown`: the connector stayed away too long |
 
 ## 11. Versions
 
