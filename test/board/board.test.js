@@ -53,7 +53,7 @@ test('agents show up in the right column, and people see each other', async () =
 test('a message shows who sent it, for everyone, until it is read', async () => {
   await tell(sara, 'Mona', 'Check the reset form too');
   await omar.until('the slip', `${card('Mona')}.querySelector('.slips').innerText.includes('Check the reset form too') && ${card('Mona')}.querySelector('.slips').innerText.includes('sara: read')`);
-  assert.equal(await sara.run(`${card('Mona')}.querySelector('textarea').value`), '');
+  await sara.until('the box to clear', `${card('Mona')}.querySelector('textarea').value === ''`);
   if (SHOTS) await sara.shot(join(SHOTS, 'board.png'));
 });
 
