@@ -4,6 +4,8 @@ A self-hosted, multi-tenant realtime server built with Elixir and Phoenix. Your 
 
 The landing page and full documentation are in [`site/`](site/). Open `site/index.html` in a browser; there is no build step.
 
+Next up is a live control layer for AI agents. The [protocol draft](docs/protocol.md) describes it; none of it works yet.
+
 > **Status: prototype.** Not ready for production, no published performance numbers, one server only, and no rate limiting yet.
 
 ## Architecture
