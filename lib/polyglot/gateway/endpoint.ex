@@ -20,7 +20,9 @@ defmodule Polyglot.Gateway.Endpoint do
   plug Plug.Static,
     at: "/board",
     from: {:polyglot, "priv/static/board"},
-    only: ~w(board.css board.js state.js link.js logo.svg rubik.woff2),
+    only:
+      ~w(board.css board.js state.js link.js logo.svg pattern.svg desert-wide.jpg) ++
+        ~w(reem-kufi-latin.woff2 reem-kufi-arabic.woff2 readex-pro-latin.woff2 readex-pro-arabic.woff2),
     cache_control_for_etags: "no-cache"
 
   # Body parsing

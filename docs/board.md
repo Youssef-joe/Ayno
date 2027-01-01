@@ -54,4 +54,4 @@ node --test test/board/board.test.js   # three browser tabs, a real server and f
 
 The second needs Chrome, `npm ci --omit=optional` in `connectors/claude-code`, Elixir, Postgres and Redis, and `mix setup` done once. Set `SHOTS` to a folder to get screenshots.
 
-The font is [Rubik](https://github.com/googlefonts/rubik), under the SIL Open Font License.
+The fonts are [Reem Kufi](https://github.com/aliftype/reem-kufi) and [Readex Pro](https://github.com/ThomasJockin/readexpro), under the SIL Open Font License.

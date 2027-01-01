@@ -17,7 +17,8 @@ defmodule Polyglot.BoardTest do
       assert get(file).status == 200
     end
 
-    for file <- ~w(state.js link.js rubik.woff2), do: assert(get("/board/#{file}").status == 200)
+    files = File.ls!("priv/static/board") -- ~w(index.html package.json)
+    for file <- files, do: assert(get("/board/#{file}").status == 200, file)
     assert get("/board/package.json").status == 404
   end
 end
