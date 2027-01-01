@@ -4,8 +4,8 @@ defmodule Polyglot.CircuitBreakerRecoveryTest do
 
   setup do
     # Create a dedicated circuit breaker for testing
-    breaker_name = :test_breaker_#{System.unique_integer([:positive])}
-    {:ok, _pid} = Polyglot.CircuitBreaker.start_link(breaker_name)
+    breaker_name = :"test_breaker_#{System.unique_integer([:positive])}"
+    start_supervised!({Polyglot.CircuitBreaker, breaker_name})
     {:ok, breaker: breaker_name}
   end
 

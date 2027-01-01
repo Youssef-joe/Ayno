@@ -15,6 +15,7 @@ This gives the user `lead` the role `operator` and prints a link. The link signs
 - `viewer` can watch. `operator` can also send commands and create sessions. `owner` can also manage people and connector keys, over [HTTP](agent-sessions.md#http).
 - For another server or app, set `AYNO_URL`, `AYNO_APP` and `AYNO_API_KEY`.
 - Your own backend can make the same link: `/board#app=<app>&token=<user token>`, with an optional `&session=<id>`.
+- In development, only your own computer can connect, because the demo key is public. Set `APP_BIND=0.0.0.0` to let others in, with your own API key. In production, others can connect unless you set `APP_BIND`.
 - Set `APP_HOST` to the name people use to reach the server. Connections from pages on other hosts are refused.
 
 An empty session shows the config for a [connector](../connectors/claude-code/README.md) to start agents with.
