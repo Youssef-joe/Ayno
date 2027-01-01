@@ -15,7 +15,7 @@ function draw(p, w, h, over, quality, change) {
   for (const k of ['eye', 'aim', 'low', 'mid', 'top', 'glow', 'orbc', 'tone']) set(k, ...s[k]);
   const n = Math.hypot(...s.sun); set('sun', ...s.sun.map((x) => x / n));
   set('lens', s.lens); set('shift', ...s.shift);
-  for (const k of ['orb', 'fog', 'dust', 'stars']) set(k, s[k]);
+  for (const k of ['orb', 'fog', 'dust', 'stars']) set(k, s[k]); set('plain', s.plain ?? 0);
   set('time', 3 + p * 60); set('turn', s.turn); set('roll', s.roll);
   gl.uniform3fv(gl.getUniformLocation(P, 'folk[0]'), s.folk.flatMap(([x, z]) => [x, z, 1]));
   gl.enable(gl.SCISSOR_TEST); for (let y = 0; y < big.height; y += 128) { gl.scissor(0, y, big.width, 128); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish(); }

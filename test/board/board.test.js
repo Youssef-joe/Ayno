@@ -160,6 +160,47 @@ test('when the server crashes the board says so, then catches up by itself', asy
   await inBoth('build-1', 'working');
 });
 
+test('the desert shows the same agents, and its card steers them', async () => {
+  await lead.run("localStorage.clear()");
+  await button(lead, 'view-desert');
+  const tag = (name) => `[...document.querySelectorAll('.tag')].find((t) => !t.hidden && t.querySelector('b').textContent === '${name}')`;
+  const says = (tab, name, text) => tab.until(`${name}: ${text}`, `${tag(name)}?.innerText.includes('${text}')`);
+  await Promise.all([says(lead, 'review-1', 'Paused'), says(lead, 'build-1', 'Working'), says(lead, 'docs-1', 'Working')]);
+  assert.equal(await lead.run("document.querySelectorAll('.tag').length"), 3);
+  // A question comes up on the label, and the card answers it
+  await tell(partner, 'docs-1', 'ask a question');
+  await says(lead, 'docs-1', 'Which database should the tests use?');
+  if (SHOTS) { await new Promise((r) => setTimeout(r, 4_000)); await lead.shot(join(SHOTS, 'desert.png')); }
+  await lead.run(`${tag('docs-1')}.click()`);
+  await lead.until('the card', "document.querySelector('#chosen .choices button')?.textContent === 'Postgres'");
+  assert.equal(await lead.run("document.activeElement.className"), 'name', 'the focus goes to the card');
+  if (SHOTS) { await new Promise((r) => setTimeout(r, 3_000)); await lead.shot(join(SHOTS, 'desert-card.png')); }
+  await lead.run("document.querySelector('#chosen .choices button').click()");
+  await Promise.all([isIn(partner, 'docs-1', 'working'), says(lead, 'docs-1', 'Working')]);
+  // Typing in the card is not disturbed while agents go on working
+  await lead.run("document.querySelector('#chosen textarea').focus()");
+  await lead.type('half a sen');
+  await new Promise((r) => setTimeout(r, 1_500));
+  await lead.type('tence');
+  assert.equal(await lead.run('document.activeElement.value'), 'half a sentence');
+  await lead.run("document.activeElement.value = ''");
+  await lead.key('Escape');
+  await lead.until('the card to close', "document.getElementById('chosen').hidden && document.activeElement.classList.contains('tag')");
+  // A viewer sees it too, without controls, on a phone
+  await viewer.call('Page.bringToFront'); // hidden tabs are not drawn
+  await button(viewer, 'view-desert');
+  await says(viewer, 'review-1', 'Paused');
+  await viewer.run(`${tag('review-1')}.click()`);
+  assert.equal(await viewer.run("[...document.querySelectorAll('#chosen .say, #chosen .more, #chosen .choices button')].some((n) => n.offsetParent)"), false);
+  assert.ok(await viewer.run('document.documentElement.scrollWidth <= innerWidth'));
+  if (SHOTS) { await new Promise((r) => setTimeout(r, 2_500)); await viewer.shot(join(SHOTS, 'desert-phone.png')); }
+  await button(viewer, 'chosen-close');
+  await button(viewer, 'view-cards');
+  await lead.call('Page.bringToFront');
+  await button(lead, 'view-cards');
+  await isIn(lead, 'docs-1', 'working');
+});
+
 test('stopping asks first', async () => {
   const stop = async () => { await press(lead, 'review-1', 'What review-1 can do'); await lead.run("document.querySelector('#menu .stop').click()"); await lead.until('the question', "document.getElementById('dialog').open"); };
   await stop();
