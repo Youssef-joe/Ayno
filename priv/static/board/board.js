@@ -1,4 +1,5 @@
 // Draws the board. Text from agents and people only ever goes in as text, never as HTML.
+import { Desert } from './desert.js';
 import { Link, endOf, newId } from './link.js';
 import { COLUMNS, Session, actionsFor, answerFor, columnOf, commandText, drop, entryText, isOpen, stateText } from './state.js';
 
@@ -26,6 +27,7 @@ let sessionId = null, session = new Session(), link = null, ready = false;
 const cards = new Map(); // agent id -> its card and parts
 const picked = new Set();
 let open = null, tab = 'log', shown = SHOWN_ENTRIES, allEnded = false, dragged = null;
+let view = 'cards', chosen = null; // the desert shows one agent's card at a time
 
 // People
 
@@ -137,6 +139,11 @@ function makeCard(id) {
   return part;
 }
 
+function signOf(agent) {
+  const status = agent.ended && agent.status === 'failed' ? 'Ended unexpectedly' : STATUS[agent.status] ?? agent.status;
+  return agent.online || agent.ended ? status : `Offline. Last known: ${status.toLowerCase()}`;
+}
+
 function drawCard(agent) {
   const part = cards.get(agent.id) ?? makeCard(agent.id);
   const can = session.canCommand && !agent.ended;
@@ -150,11 +157,9 @@ function drawCard(agent) {
   part.pick.checked = picked.has(agent.id);
   part.card.classList.toggle('picked', picked.has(agent.id));
 
-  const away = !agent.online && !agent.ended;
-  const status = agent.ended && agent.status === 'failed' ? 'Ended unexpectedly' : STATUS[agent.status] ?? agent.status;
-  const sign = away ? `Offline. Last known: ${status.toLowerCase()}` : status;
+  const away = !agent.online && !agent.ended, sign = signOf(agent);
   if (part.sign.textContent !== sign) {
-    const first = !part.sign.textContent;
+    const first = !part.sign.textContent || !part.card.isConnected;
     setText(part.sign, sign);
     if (!first) { part.sign.classList.remove('turn'); void part.sign.offsetWidth; part.sign.classList.add('turn'); }
   }
@@ -281,6 +286,56 @@ function drawBoard() {
   }
 }
 
+// The desert: the same agents, walking. It shows and sends nothing the cards don't
+
+const desert = new Desert($('desert'), { choose: (id) => choose(id === chosen ? null : id) });
+
+function choose(id) {
+  const before = chosen;
+  chosen = id;
+  draw.now();
+  if (id) cards.get(id).name.focus({ preventScroll: true });
+  else if (before) desert.focus(before);
+}
+$('chosen-close').onclick = () => choose(null);
+
+function tagOf(agent) {
+  // A command on its way comes first, so everyone sees who sent what
+  const waiting = session.commandsFor(agent.id).find((c) => isOpen(c.states.get(agent.id).state)), sign = signOf(agent);
+  const note = waiting ? `${nameOf(waiting.by)}: ${commandText(waiting)}`
+    : agent.question && !agent.ended ? agent.question.prompt.split('\n')[0]
+    : agent.online && agent.status === 'working' && agent.last ? entryText(agent.last) : '';
+  return { id: agent.id, name: agent.name, state: columnOf(agent), online: agent.online, beat: agent.last?.seq ?? 0, sign, note, sent: !!waiting };
+}
+
+function drawDesert() {
+  const all = [...session.agents.values()].filter((a) => a.name);
+  desert.set(all.map(tagOf), chosen);
+  const ended = all.filter((a) => a.ended).length;
+  $('ended').hidden = !ended;
+  setText($('ended'), `${ended} ended`);
+  const agent = session.agents.get(chosen), host = $('chosen-card');
+  $('chosen').hidden = !agent;
+  if (!agent) { desert.covered = 0; $('desert').style.translate = ''; return; }
+  $('chosen').dataset.id = columnOf(agent);
+  const active = document.activeElement, { card } = drawCard(agent);
+  if (host.firstChild !== card) host.replaceChildren(card);
+  // Keep everyone in sight: beside the card, or above it on a phone
+  const narrow = innerWidth <= 700, box = $('chosen');
+  desert.covered = narrow ? 0 : box.offsetWidth;
+  $('desert').style.translate = narrow ? `0 ${-Math.max(0, box.offsetHeight - $('world').offsetHeight * .05)}px` : '';
+  if (active?.isConnected && card.contains(active) && document.activeElement !== active) active.focus({ preventScroll: true });
+}
+$('ended').onclick = () => show('cards');
+
+function show(wanted) {
+  view = wanted === 'desert' ? 'desert' : 'cards';
+  localStorage.setItem('ayno-view', view);
+  for (const name of ['desert', 'cards']) $(`view-${name}`).ariaPressed = String(view === name);
+  draw();
+}
+for (const name of ['desert', 'cards']) $(`view-${name}`).onclick = () => show(name);
+
 // Menu
 
 function openMenu(id, button) {
@@ -383,7 +438,7 @@ for (const id of ['log', 'commands']) {
   $(`tab-${id}`).onclick = () => { tab = id; shown = SHOWN_ENTRIES; draw(); };
   $(`tab-${id}`).onkeydown = (e) => { if (/^Arrow(Left|Right)$/.test(e.key)) { const other = $(`tab-${id === 'log' ? 'commands' : 'log'}`); other.click(); other.focus(); } };
 }
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open && !$('dialog').open) closePanel(); });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || $('dialog').open) return; if (open) closePanel(); else if (view === 'desert' && chosen) choose(null); });
 
 // The whole page
 
@@ -397,8 +452,12 @@ function draw() {
 draw.now = () => {
   planned = false;
   const any = [...session.agents.values()].some((a) => a.name);
-  $('board').hidden = !ready || !any;
-  if (ready) { drawBoard(); drawPicked(); drawPanel(); drawPeople(); drawEmpty(any); }
+  const walking = view === 'desert';
+  $('board').hidden = !ready || !any || walking;
+  $('world').hidden = !ready || !any || !walking;
+  $('view').hidden = !ready || !any;
+  desert.run(!$('world').hidden);
+  if (ready) { walking ? drawDesert() : drawBoard(); drawPicked(); drawPanel(); drawPeople(); drawEmpty(any); }
   const asking = [...session.agents.values()].filter((a) => columnOf(a) === 'asking');
   document.title = `${asking.length ? `(${asking.length}) ` : ''}Ayno board`;
   setText($('news'), asking.length ? `${asking.map((a) => a.name).join(', ')} ${asking.length > 1 ? 'need' : 'needs'} an answer` : '');
@@ -437,9 +496,10 @@ async function http(method, path, body) {
 
 function signOut(title = 'Open your board', text = 'Use the link someone sent you, or paste your app and token here.') {
   link?.close();
-  link = null; me = null; ready = false; open = null;
+  link = null; me = null; ready = false; open = chosen = null;
   sessionStorage.removeItem('ayno');
-  for (const id of ['board', 'empty', 'picker', 'new-session', 'sign-out', 'panel', 'picked']) $(id).hidden = true;
+  desert.run(false);
+  for (const id of ['board', 'world', 'view', 'empty', 'picker', 'new-session', 'sign-out', 'panel', 'picked']) $(id).hidden = true;
   if ($('dialog').open) $('dialog').close();
   $('people').replaceChildren(); delete $('people').dataset.key;
   status('');
@@ -477,9 +537,9 @@ function join(id) {
   $('session').value = id;
   sessionStorage.setItem('ayno-session', id);
   const mine = (session = new Session());
-  ready = false; open = null; picked.clear(); cards.clear(); allEnded = false;
+  ready = false; open = chosen = null; picked.clear(); cards.clear(); desert.clear(); allEnded = false;
   for (const { list } of columns.values()) list.replaceChildren();
-  $('empty').hidden = $('board').hidden = $('panel').hidden = $('picked').hidden = true;
+  $('empty').hidden = $('board').hidden = $('world').hidden = $('panel').hidden = $('picked').hidden = true;
   status('Connecting');
   link = new Link({
     app: me.app, session: id, token: me.token, head: () => mine.head,
@@ -516,6 +576,7 @@ function begin() {
   if (given.size) history.replaceState(null, '', location.pathname);
   try { me = JSON.parse(sessionStorage.getItem('ayno')); } catch {}
   if (given.get('token')) { me = { app: given.get('app') ?? '' }; keep(given.get('token')); }
+  show(given.get('view') ?? localStorage.getItem('ayno-view'));
   if (!me) return signOut();
   if (endOf(me.token) <= Date.now()) return signOut('That sign-in has ended', 'Ask for a new link. Each one works for an hour until you open it.');
   enter(given.get('session') ?? sessionStorage.getItem('ayno-session'));

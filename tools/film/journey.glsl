@@ -1,5 +1,5 @@
 precision highp float;
-uniform vec2 res; uniform vec3 eye, aim, sun, low, mid, top, glow, orbc, tone; uniform float lens, orb, fog, dust, stars, time, turn, roll, lamp; uniform vec2 shift; uniform vec3 folk[3];
+uniform vec2 res; uniform vec3 eye, aim, sun, low, mid, top, glow, orbc, tone; uniform float lens, orb, fog, dust, stars, time, turn, roll, lamp, plain; uniform vec2 shift; uniform vec3 folk[3];
 const float OZ = 12., S = 3.35, OY = 3.72, GATE = 232., FORK = 96.;
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
@@ -19,8 +19,9 @@ float ridge(vec2 p, float l, float k){
 float height(vec2 p){
   float a = abs(p.x-way(p.y)); if (p.y > FORK) a = min(a, abs(p.x-other(p.y)));
   float off = smoothstep(2.5, 20., a)*smoothstep(6., 26., distance(p, vec2(0., 10.)))*(1.-.8*smoothstep(195., 222., p.y)*smoothstep(60., 20., abs(p.x)));
+  off *= mix(1., smoothstep(13., 34., length((p-vec2(0., -4.))*vec2(.75, 1.))), plain); // the board's agents walk on open, level sand
   vec2 q = mat2(.83,-.56,.56,.83)*p;
-  return off*(ridge(q, 15., 2.)*3. + smoothstep(18., 70., a)*ridge(q*vec2(1.,.8), 46., 5.)*9.) + .22*noise(p*.35) + .05*sin(p.y*.8+p.x*.3);
+  return off*(ridge(q, 15., 2.)*3. + smoothstep(18., 70., a)*ridge(q*vec2(1.,.8), 46., 5.)*9.) + (.22*noise(p*.35) + .05*sin(p.y*.8+p.x*.3))*(1.-plain*smoothstep(26., 12., distance(p, vec2(0., -4.))));
 }
 float box(vec3 p, vec3 b){ vec3 q = abs(p)-b; return length(max(q, 0.))+min(max(q.x, max(q.y, q.z)), 0.); }
 // A pointed arch: two circles meeting over straight sides
@@ -71,7 +72,7 @@ void main(){
   vec3 L = normalize(vec3(sun.x+.12, max(sun.y, .2)+.1, sun.z));
   float t = .05, kind = 0.;
   for (int i = 0; i < 300; i++) { vec3 p = eye+d*t; float g = (p.y-height(p.xz))*.42, o = things(p); if (min(g, o) < .0011*t+.0006) { kind = g < o ? 1. : 2.; break; } if (t > 420. || (p.y > 40. && d.y > 0.)) break; t += clamp(min(g, o), .006, 4.); }
-  if (kind < .5 && stars > 0. && d.y > .04) { vec2 q = d.xy/abs(d.z)*90., i = floor(q); float h = hash(i); if (h > .955) c += stars*vec3(.9,.95,1.)*smoothstep(.16*h, 0., distance(fract(q), vec2(.5)+.3*(vec2(hash(i+3.), hash(i+7.))-.5)))*fract(h*77.); }
+  if (kind < .5 && stars > 0. && d.y > .04) { vec2 q = d.xy/abs(d.z)*90., i = floor(q); float h = hash(i); if (h > .955 && plain*smoothstep(orb+.03, orb, distance(d, normalize(sun))) < .5) c += stars*vec3(.9,.95,1.)*smoothstep(.16*h, 0., distance(fract(q), vec2(.5)+.3*(vec2(hash(i+3.), hash(i+7.))-.5)))*fract(h*77.); }
   if (kind > .5) {
     vec3 p = eye+d*t, n; float e = .012+.002*t;
     if (kind < 1.5) { float h = height(p.xz); n = normalize(vec3(h-height(p.xz+vec2(e,0.)), e, h-height(p.xz+vec2(0.,e)))); }
@@ -95,6 +96,7 @@ void main(){
     sh = clamp(sh, 0., 1.);
     c = tone*base*(vec3(.20,.115,.10)*(.8+.5*n.y)*(built ? 3.4 : 1.)+vec3(1.75,1.12,.66)*(kind < 1.5 ? lit*lit*1.35 : lit)*sh);
     c += tone*vec3(1.,.6,.3)*pow(clamp(dot(reflect(d, n), L), 0., 1.), 22.)*.16*sh;
+    if (kind < 1.5) c += plain*base*vec3(1.05,.72,.42)*exp(-dot(p.xz-vec2(0.,OZ), p.xz-vec2(0.,OZ))*.028); // the letter lights the sand
     if (kind > 1.5) c += tone*glow*.5*pow(1.-clamp(dot(-d, n), 0., 1.), 3.);
     c = mix(c, air(normalize(vec3(d.x, .012, d.z)), 0.), 1.-exp(-pow(t*fog, 1.35)));
   }
@@ -112,6 +114,7 @@ void main(){
       vec3 e1 = around(o1), e2 = around(o2), g = vec3(e1.r, mix(e1.g, e2.g, .5), e2.b)*exp(-len*vec3(.35,1.5,3.1))*1.5;
       float flow = .5+.5*sin(p.y*5.2-p.x*3.4+m.x*3.6+m.y*2.2+time*.28); g += mix(vec3(.03,.50,.50), vec3(.06,.20,.50), smoothstep(-.6, .8, m.y))*pow(flow, 2.4)*1.05;
       float fr = .05+.95*pow(1.-clamp(dot(-rd, n), 0., 1.), 4.); g = mix(g, around(rf)*1.25, fr*.72);
+      g = mix(g, g*.45+vec3(1.,.50,.17)*(.30+.95*exp(-len*2.2))+vec3(1.,.8,.5)*fr*.5, plain);
       c = g+vec3(1.,.93,.80)*pow(max(dot(rf, normalize(vec3(-.55,.75,-.5))), 0.), 46.)*.95+vec3(1.,.62,.28)*pow(max(dot(rf, normalize(vec3(.6,.35,.6))), 0.), 9.)*.5;
     }
   }

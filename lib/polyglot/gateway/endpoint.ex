@@ -21,7 +21,8 @@ defmodule Polyglot.Gateway.Endpoint do
     at: "/board",
     from: {:polyglot, "priv/static/board"},
     only:
-      ~w(board.css board.js state.js link.js logo.svg icon.svg pattern.svg desert-wide.jpg) ++
+      ~w(board.css board.js desert.js ground.js state.js link.js logo.svg icon.svg pattern.svg) ++
+        ~w(desert-wide.jpg night-wide.webp night-tall.webp) ++
         ~w(reem-kufi-latin.woff2 reem-kufi-arabic.woff2 readex-pro-latin.woff2 readex-pro-arabic.woff2),
     cache_control_for_etags: "no-cache"
 

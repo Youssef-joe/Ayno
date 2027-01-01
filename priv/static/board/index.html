@@ -14,6 +14,7 @@
   <h1>Ayno</h1>
   <label id="picker" hidden><span class="quiet">Session</span> <select id="session"></select></label>
   <button id="new-session" class="plain" hidden>New session</button>
+  <div id="view" role="group" aria-label="View" hidden><button id="view-desert" type="button">Desert</button><button id="view-cards" type="button">Cards</button></div>
   <p id="line" role="status"></p>
   <ul id="people" aria-label="Watching now"></ul>
   <button id="sign-out" class="plain" hidden>Sign out</button>
@@ -38,6 +39,11 @@
   </section>
 
   <div id="board" hidden></div>
+  <section id="world" aria-label="Agents in the desert" hidden>
+    <div id="desert"></div>
+    <button id="ended" type="button" hidden></button>
+    <section id="chosen" aria-label="Chosen agent" hidden><div id="chosen-card"></div><button id="chosen-close" type="button" class="plain">Close</button></section>
+  </section>
 </main>
 
 <div id="picked" role="region" aria-label="Selected agents" hidden>

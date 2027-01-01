@@ -33,6 +33,25 @@ Every agent is a card, in the column of its real status.
 | Steer several at once | Tick their boxes |
 | See everything it did and who sent what | Click its name |
 
+### The desert
+
+Press **Desert** at the top to see the same agents as people walking at night. The board remembers your choice, and `&view=desert` in a link opens it directly.
+
+| You see | It means |
+|---|---|
+| Walking, with a turquoise lamp | Working. The lamp flares with every step or message it reports |
+| Standing in front, with an amber lamp | It needs an answer |
+| Standing further back, with a pale lamp | Ready for a task |
+| Standing still, with a dim red lamp | Paused |
+| Faded, with no lamp | Offline. The label says what it last reported |
+| Lamp out | It has ended. The figure fades away after 20 seconds |
+
+Click an agent's label to get its card, with the same buttons and message box. Dragging and selecting several agents need the cards. Lamps and labels follow what the server has confirmed, just like the cards. Where somebody walks means nothing.
+
+With reduced motion turned on, nobody walks. Without WebGL you see the labels only.
+
+### What a move means
+
 **Moving a card never changes a status.** It sends a command. The card moves when the agent has really changed. Until then the command shows on the card, with its sender and how far it got. "Read" means the agent has read a message, not that it obeyed.
 
 If you drop a card where a person can't send it, such as Needs an answer, the board says why and sends nothing.
@@ -49,10 +68,12 @@ An agent that has ended takes no more commands. Start a new one instead. A card 
 ## Tests
 
 ```bash
-node --test test/board/state.test.js   # the logic: free, needs nothing
+node --test test/board/state.test.js test/board/ground.test.js   # the logic: free, needs nothing
 node --test test/board/board.test.js   # three browser tabs, a real server and fake agents
 ```
 
 The second needs Chrome, `npm ci --omit=optional` in `connectors/claude-code`, Elixir, Postgres and Redis, and `mix setup` done once. Set `SHOTS` to a folder to get screenshots.
+
+`node tools/film/board.mjs <folder>` renders the desert's two background pictures again. It needs Chrome, a graphics card and `cwebp`.
 
 The fonts are [Reem Kufi](https://github.com/aliftype/reem-kufi) and [Readex Pro](https://github.com/ThomasJockin/readexpro), under the SIL Open Font License.
