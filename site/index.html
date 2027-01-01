@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="logo.svg"><link rel="preload" href="fonts/reem-kufi-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="style.css">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="preload" href="fonts/reem-kufi-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="style.css">
 <title>Ayno: a live board for your AI agents</title>
 <meta property="og:title" content="Ayno: a live board for your AI agents"><meta name="description" content="Open source and self-hosted. See what your Claude Code agents are doing, answer them, pause them or stop them, together with other people.">
 </head><body>
@@ -15,18 +15,26 @@
 <div id="news" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
 </section>
 
-<section class="band"><div class="in"><h2>Everyone sees the same board</h2><p class="lead">Each agent is a card, in the column of what it is really doing. A card moves only when the agent has changed, never just because someone pressed a button.</p>
-<figure class="shot"><img src="board.png" width="1440" height="900" alt="The Ayno board: agents in columns named Ready, Working, Needs an answer, Paused and Ended. One agent asks for permission to publish a package."><figcaption>The real board, with sample agents.</figcaption></figure></div></section>
+<section class="reveal"><div class="in"><h2>Everyone sees the same board</h2><p class="lead">Each agent is a card, in the column of what it is really doing. A card moves only when the agent has changed, never just because someone pressed a button.</p></div>
+<figure class="glass shot"><img src="board.png" width="1440" height="900" loading="lazy" alt="The Ayno board: agents in columns named Ready, Working, Needs an answer, Paused and Ended. One agent asks for permission to publish a package."><figcaption>The real board, with sample agents.</figcaption></figure></section>
 
-<section class="band gates"><div class="in"><h2>Three things you can do while an agent is running</h2>
-<div class="arches" id="arches"></div></div></section>
+<section class="scene" id="watch"><div class="frame"><img class="film" src="film/watch.jpg" width="1920" height="1080" loading="lazy" alt="">
+<div class="act"><h2>Watch</h2><p>Every step, message and question, as it happens, from all your agents at once.</p>
+<div class="glass demo"><p class="who"><i></i><b>build-1</b><span>Working</span></p><ol id="feed"></ol><small>Sample steps</small></div></div></div></section>
 
-<div class="tiles frieze"></div>
-<section class="band glazed tiles" id="how"><div class="in"><h2>Your agents stay on your computer</h2><p class="lead">Ayno never runs commands on your machine. It passes messages to the agents you started, and they keep their own permission rules.</p>
-<ol class="flow"><li><h3>The connector</h3><p>Runs beside your Claude Code agents. It only connects outwards and opens no port. Known kinds of secrets are removed before anything is sent.</p></li><li><h3>The server</h3><p>Keeps every step in order, in your own Postgres. It checks who may watch and who may command.</p></li><li><h3>The board</h3><p>Shows the same live history to everyone. Someone who joins late sees it from the start.</p></li></ol></div></section>
+<section class="scene right" id="steer"><div class="frame"><img class="film" src="film/steer.jpg" width="1920" height="1080" loading="lazy" alt="">
+<div class="act"><h2>Steer</h2><p>Send a message in the middle of a job, answer a question, or hand over a new task or role.</p>
+<div class="glass demo" id="ask" data-s="asking"><p class="who"><i></i><b>test-1</b><span>Needs an answer</span></p><p class="q">Which database should the tests use?</p><div class="row"><button class="btn alt" data-a="Postgres">Postgres</button><button class="btn alt" data-a="SQLite">SQLite</button></div><small>A sample question. Pick one.</small></div></div></div></section>
+
+<section class="scene" id="halt"><div class="frame"><img class="film" src="film/stop.jpg" width="1920" height="1080" loading="lazy" alt=""><div class="dark"></div>
+<div class="act"><h2>Stop</h2><p>Hold an agent at its next safe point, or end it. Stop goes ahead of everything else.</p>
+<div class="glass demo" id="end" data-s="on"><p class="who"><i></i><b>deploy-1</b><span>Working</span></p><p class="q">Publishing the package</p><div class="row"><button class="btn stop">Stop deploy-1</button></div><small>A sample agent. Nothing is published.</small></div></div></div></section>
+
+<section class="wide" id="how"><img class="film" src="film/dawn.jpg" width="1920" height="1080" loading="lazy" alt=""><div class="in"><h2>Your agents stay on your computer</h2><p class="lead">Ayno never runs commands on your machine. It passes messages to the agents you started, and they keep their own permission rules.</p>
+<ol class="flow"><li class="glass"><h3>The connector</h3><p>Runs beside your Claude Code agents. It only connects outwards and opens no port. Known kinds of secrets are removed before anything is sent.</p></li><li class="glass"><h3>The server</h3><p>Keeps every step in order, in your own Postgres. It checks who may watch and who may command.</p></li><li class="glass"><h3>The board</h3><p>Shows the same live history to everyone. Someone who joins late sees it from the start.</p></li></ol></div></section>
 
 <section class="band" id="start"><div class="in start"><div><h2>Put your first agent on the board</h2><p class="lead">You need Elixir, Postgres, Redis, Node and Claude Code. The server comes with a demo app, so you can start right away.</p><div class="row"><a class="btn" href="https://github.com/Youssef-joe/Ayno/blob/main/docs/board.md">Open the board</a><a class="btn alt" href="https://github.com/Youssef-joe/Ayno/blob/main/connectors/claude-code/README.md">Connect an agent</a></div></div>
-<pre>git clone https://github.com/Youssef-joe/Ayno.git
+<pre class="glass">git clone https://github.com/Youssef-joe/Ayno.git
 cd Ayno
 mix setup
 mix phx.server
@@ -40,10 +48,9 @@ cd connectors/claude-code
 npm ci --omit=optional
 AYNO_CONNECTOR_KEY=... node run.js agents.json</pre></div></section>
 
-<section class="band sand" id="status"><div class="in"><h2>Ayno is a prototype</h2><p class="lead">Try it, read the code and tell us what breaks. Don't put customer data on it yet.</p>
-<div class="two"><div><h3>In the code today</h3><ul><li>The live board and the Claude Code connector</li><li>Viewer, operator and owner roles</li><li>History and commands that survive a crash</li><li><a href="docs.html">Realtime channels</a> for your own apps, over HTTP and WebSocket</li></ul></div>
-<div><h3>Still missing</h3><ul><li>Connectors for agents other than Claude Code</li><li>Running on more than one server</li><li>Rate limiting</li><li>Managing people and keys on the board</li></ul></div></div></div></section>
+<section class="band tiles" id="status"><div class="in"><h2>Ayno is a prototype</h2><p class="lead">Try it, read the code and tell us what breaks. Don't put customer data on it yet.</p>
+<div class="two"><div class="glass"><h3>In the code today</h3><ul><li>The live board and the Claude Code connector</li><li>Viewer, operator and owner roles</li><li>History and commands that survive a crash</li><li><a href="docs.html">Realtime channels</a> for your own apps, over HTTP and WebSocket</li></ul></div>
+<div class="glass"><h3>Still missing</h3><ul><li>Connectors for agents other than Claude Code</li><li>Running on more than one server</li><li>Rate limiting</li><li>Managing people and keys on the board</li></ul></div></div></div></section>
 </main>
-<footer class="band foot"><div class="in"><h2>Keep an eye on them</h2><div class="row"><a class="btn" href="#start">Run it yourself</a><a class="btn alt" href="https://github.com/Youssef-joe/Ayno/issues">Report a problem</a></div></div>
-<svg viewBox="0 0 1440 190" preserveAspectRatio="none" aria-hidden="true"><path fill="#8a3917" d="M0 92C210 20 380 30 560 96 780 50 960 8 1180 60c110 26 190 20 260 2v128H0Z"/><path fill="#54210f" d="M0 128c180 6 330-52 520-44 190 8 300 76 520 62 160-10 280-50 400-44v88H0Z"/><path fill="#1b0d09" d="M0 168c260-40 420-20 660-4 300 20 540-44 780-18v44H0Z"/></svg></footer>
+<footer class="wide last"><img class="film" src="film/end.jpg" width="1920" height="1080" loading="lazy" alt=""><div class="in"><h2>Keep an eye on them</h2><div class="row"><a class="btn" href="#start">Run it yourself</a><a class="btn alt" href="https://github.com/Youssef-joe/Ayno/issues">Report a problem</a></div></div></footer>
 <script src="scene.js"></script><script src="desert.js"></script></body></html>
