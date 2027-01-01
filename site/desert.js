@@ -26,7 +26,16 @@ const onReach = (i) => {
 let scene;
 try { scene = Scene(canvas, { onReach }); } catch (error) { console.error(error); canvas.classList.add('lost'); scene = { layout: () => [.2, .5, .8].map((x) => ({ x: x * canvas.clientWidth, y: canvas.clientHeight * .8, scale: 1 })), send() { names.forEach((_, i) => onReach(i)); }, light() {} }; }
 const place = () => scene.layout().forEach(({ x, y, scale }, i) => { people[i].style.transform = `translate(${x}px,${y}px)`; people[i].querySelector('svg').style.transform = `scale(${scale})`; people[i].querySelector('svg').style.transformOrigin = '50% 74%'; });
-addEventListener('resize', place); place(); buttons();
+// Small windows: shorten the agents' labels to the name, or hide them, rather than let them touch the buttons or each other
+const text = (el) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };
+const fit = () => {
+  const taken = [...document.querySelectorAll('.speak p, .speak .btn, .words .btn')].filter((el) => el.offsetHeight).map((el) => el.matches('p') ? text(el) : el.getBoundingClientRect());
+  const meet = (a, b) => a.left < b.right + 6 && b.left < a.right + 6 && a.top < b.bottom + 2 && b.top < a.bottom + 2;
+  const clash = () => { const labels = people.flatMap((el, who) => [...el.querySelectorAll('b, span')].map((part) => ({ who, box: text(part) })).filter(({ box }) => box.width)); return labels.some(({ who, box }) => taken.some((b) => meet(box, b)) || labels.some((other) => other.who > who && meet(box, other.box))); };
+  for (const room of ['', 'name', 'none']) { folk.dataset.room = room; if (room === 'none' || !clash()) break; }
+};
+const lay = () => { place(); fit(); };
+addEventListener('resize', lay); document.fonts.ready.then(lay); lay(); buttons();
 $('.speak').onclick = ({ target }) => { const what = target.dataset.do; if (!what) return; clearTimeout(timer); order = what; scene.send(); };
 window.heroScene = scene;
 }
