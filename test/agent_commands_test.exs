@@ -42,18 +42,18 @@ defmodule Polyglot.AgentCommandsTest do
 
   setup c do
     socket = connector(c.app, c.id, c.key)
-    {:ok, _, sara} = watch(c.app, c.id, "sara")
-    %{socket: socket, sara: sara, agent: register(socket)}
+    {:ok, _, lead} = watch(c.app, c.id, "lead")
+    %{socket: socket, lead: lead, agent: register(socket)}
   end
 
   describe "sending" do
     test "a command goes from sent to received to applied, and everyone sees each step", c do
-      %{agent: agent, sara: sara} = c
+      %{agent: agent, lead: lead} = c
       command = instruct(agent)
       id = command["id"]
-      assert [{^agent, "sent", nil}] = give(sara, command)
+      assert [{^agent, "sent", nil}] = give(lead, command)
       assert_push "delivery", %{command: ^id, agent: ^agent, type: "instruct", data: %{"text" => "Use blue"}}
-      assert_push "entry", %{type: "command", by: %{id: "sara"}, data: %{command: ^id, state: "sent", agents: [^agent]}}
+      assert_push "entry", %{type: "command", by: %{id: "lead"}, data: %{command: ^id, state: "sent", agents: [^agent]}}
 
       assert :ok = report(c.socket, command, agent, "received")
       assert_push "entry", %{agent: ^agent, by: %{kind: "connector"}, data: %{state: "received"}}
@@ -69,14 +69,14 @@ defmodule Polyglot.AgentCommandsTest do
       send_events(c.socket, [event(ended, "status", %{"status" => "stopped"})])
 
       command = instruct(%{"role" => "REVIEWER"})
-      assert Enum.sort(give(c.sara, command)) == Enum.sort([{a, "sent", nil}, {b, "sent", nil}])
+      assert Enum.sort(give(c.lead, command)) == Enum.sort([{a, "sent", nil}, {b, "sent", nil}])
       register(c.socket, %{"role" => "reviewer"})
       report(c.socket, command, a, "received")
       report(c.socket, command, a, "applied")
       report(c.socket, command, b, "refused", "busy")
       assert states(c, command, a) == ["received", "applied"]
       assert states(c, command, b) == ["refused"]
-      assert refuse(c.sara, instruct(%{"role" => "nobody"})) == "not_found"
+      assert refuse(c.lead, instruct(%{"role" => "nobody"})) == "not_found"
     end
 
     test "the server refuses what an agent can't do", c do
@@ -85,7 +85,7 @@ defmodule Polyglot.AgentCommandsTest do
       send_events(c.socket, [event(gone, "status", %{"status" => "stopped"})])
       command = instruct(%{"agents" => [limited, gone, c.agent]})
 
-      assert Enum.sort(give(c.sara, command)) ==
+      assert Enum.sort(give(c.lead, command)) ==
                Enum.sort([{limited, "refused", "unsupported"}, {gone, "refused", "agent_ended"}, {c.agent, "sent", nil}])
     end
 
@@ -100,7 +100,7 @@ defmodule Polyglot.AgentCommandsTest do
             instruct(c.agent, %{"data" => "x"}),
             instruct(Ecto.UUID.generate())
           ] do
-        assert refuse(c.sara, bad) in ~w(unsupported invalid not_found)
+        assert refuse(c.lead, bad) in ~w(unsupported invalid not_found)
         # Stay under the rate limit
         Process.sleep(210)
       end
@@ -109,23 +109,23 @@ defmodule Polyglot.AgentCommandsTest do
     end
 
     test "a viewer's command is refused, logged and never delivered", c do
-      {:ok, _, vera} = watch(c.app, c.id, "vera")
+      {:ok, _, viewer} = watch(c.app, c.id, "viewer")
       command = command("stop", c.agent)
-      assert refuse(vera, command) == "not_allowed"
+      assert refuse(viewer, command) == "not_allowed"
       refute_push "delivery", _
-      assert %{type: "command", by: %{"id" => "vera"}, data: data} = List.last(log(c.app, c.id).entries)
+      assert %{type: "command", by: %{"id" => "viewer"}, data: data} = List.last(log(c.app, c.id).entries)
       assert %{"state" => "refused", "reason" => "not_allowed", "type" => "stop"} = data
     end
 
     test "losing the operator role works on an open connection", c do
-      Sessions.put_member(c.app, "sara", "viewer")
-      assert refuse(c.sara, instruct(c.agent)) == "not_allowed"
+      Sessions.put_member(c.app, "lead", "viewer")
+      assert refuse(c.lead, instruct(c.agent)) == "not_allowed"
     end
 
     test "one person can't flood agents with commands", c do
       replies =
         for _ <- 1..12 do
-          ref = push(c.sara, "command", instruct(c.agent))
+          ref = push(c.lead, "command", instruct(c.agent))
           assert_receive %Phoenix.Socket.Reply{ref: ^ref, payload: payload}, 2000
           payload[:error]
         end
@@ -137,19 +137,19 @@ defmodule Polyglot.AgentCommandsTest do
   describe "at most once" do
     test "a repeated command gets its current state and isn't delivered again", c do
       command = instruct(c.agent)
-      give(c.sara, command)
+      give(c.lead, command)
       assert_push "delivery", _
       report(c.socket, command, c.agent, "received")
-      assert [{_, "received", nil}] = give(c.sara, command)
+      assert [{_, "received", nil}] = give(c.lead, command)
       refute_push "delivery", _
-      assert refuse(c.sara, %{command | "data" => %{"text" => "Use red"}}) == "id_reused"
-      {:ok, _, olga} = watch(c.app, c.id, "olga")
-      assert refuse(olga, command) == "id_reused"
+      assert refuse(c.lead, %{command | "data" => %{"text" => "Use red"}}) == "id_reused"
+      {:ok, _, owner} = watch(c.app, c.id, "owner")
+      assert refuse(owner, command) == "id_reused"
     end
 
     test "reports can be repeated but not contradicted", c do
       command = instruct(c.agent)
-      give(c.sara, command)
+      give(c.lead, command)
       assert report(c.socket, command, c.agent, "applied") == "wrong_state"
       for state <- ~w(received received applied applied), do: assert(:ok = report(c.socket, command, c.agent, state))
       assert report(c.socket, command, c.agent, "refused") == "wrong_state"
@@ -159,10 +159,10 @@ defmodule Polyglot.AgentCommandsTest do
 
     test "only the agent's own connector can report", c do
       command = instruct(c.agent)
-      give(c.sara, command)
+      give(c.lead, command)
       {:ok, key, _} = Sessions.create_connector_key(c.app, "other")
       assert report(connector(c.app, c.id, key), command, c.agent, "received") == "not_found"
-      ref = push(c.sara, "report", %{"command" => command["id"], "agent" => c.agent, "state" => "applied"})
+      ref = push(c.lead, "report", %{"command" => command["id"], "agent" => c.agent, "state" => "applied"})
       assert_reply ref, :error, %{error: "invalid"}
     end
 
@@ -170,13 +170,13 @@ defmodule Polyglot.AgentCommandsTest do
       # Nobody asked: the server says so by itself
       quiet = instruct(c.agent, %{"expires_in" => 1})
       quiet_id = quiet["id"]
-      give(c.sara, quiet)
+      give(c.lead, quiet)
       assert_push "entry", %{data: %{command: ^quiet_id, state: "expired"}}, 2000
       assert report(c.socket, quiet, c.agent, "received") == "expired"
 
       # The connector asks just after the deadline, before the server's own check
       crossing = instruct(c.agent, %{"expires_in" => 60})
-      give(c.sara, crossing)
+      give(c.lead, crossing)
       past = DateTime.add(DateTime.utc_now(), -1)
       :sys.replace_state(server(c.id), &put_in(&1.commands[crossing["id"]].expires_at, past))
       assert report(c.socket, crossing, c.agent, "received") == "expired"
@@ -185,7 +185,7 @@ defmodule Polyglot.AgentCommandsTest do
 
     test "a connector that comes back gets its open commands in order", c do
       [taken, waiting, finished] = for _ <- 1..3, do: instruct(c.agent)
-      for command <- [taken, waiting, finished], do: give(c.sara, command)
+      for command <- [taken, waiting, finished], do: give(c.lead, command)
       report(c.socket, taken, c.agent, "received")
       report(c.socket, finished, c.agent, "received")
       report(c.socket, finished, c.agent, "applied")
@@ -204,13 +204,13 @@ defmodule Polyglot.AgentCommandsTest do
       [ran, never, lost] = for _ <- 1..3, do: instruct(c.agent)
 
       for command <- [ran, never, lost] do
-        give(c.sara, command)
+        give(c.lead, command)
         report(c.socket, command, c.agent, "received")
       end
 
       kill(server(c.id))
       kill_if_alive(c.socket.channel_pid)
-      {:ok, _, _} = watch(c.app, c.id, "vera")
+      {:ok, _, _} = watch(c.app, c.id, "viewer")
 
       for command <- [ran, never, lost] do
         id = command["id"]
@@ -234,7 +234,7 @@ defmodule Polyglot.AgentCommandsTest do
 
     test "commands an agent never took are refused when it ends", c do
       [taken, waiting] = for _ <- 1..2, do: instruct(c.agent)
-      for command <- [taken, waiting], do: give(c.sara, command)
+      for command <- [taken, waiting], do: give(c.lead, command)
       report(c.socket, taken, c.agent, "received")
       send_events(c.socket, [event(c.agent, "status", %{"status" => "stopped"})])
       assert states(c, waiting, c.agent) == ["refused"]
@@ -243,12 +243,12 @@ defmodule Polyglot.AgentCommandsTest do
 
     test "a command stored by a write that looked failed still reaches the connector", c do
       command = instruct(c.agent)
-      give(c.sara, command)
+      give(c.lead, command)
       assert_push "delivery", _
       # As if the reply from Postgres was lost: the process doesn't know about its own write
       :sys.replace_state(server(c.id), &%{&1 | stale: true, head: 1, commands: %{}, deliveries: %{}})
       id = command["id"]
-      assert [{_, "sent", nil}] = give(c.sara, command)
+      assert [{_, "sent", nil}] = give(c.lead, command)
       assert_push "delivery", %{command: ^id}
       assert :ok = report(c.socket, command, c.agent, "received")
     end
@@ -258,8 +258,8 @@ defmodule Polyglot.AgentCommandsTest do
     setup c do
       ask = event(c.agent, "needs_input", %{"request_id" => "q1", "kind" => "permission", "prompt" => "Run npm test?"})
       assert %{rejected: []} = send_events(c.socket, [ask])
-      {:ok, _, olga} = watch(c.app, c.id, "olga")
-      %{olga: olga}
+      {:ok, _, owner} = watch(c.app, c.id, "owner")
+      %{owner: owner}
     end
 
     defp answer(agent, choice, extra \\ %{}),
@@ -267,7 +267,7 @@ defmodule Polyglot.AgentCommandsTest do
 
     test "the first of two answers wins, also after a restart", c do
       %{agent: agent} = c
-      commands = [{c.sara, answer(agent, "allow")}, {c.olga, answer(agent, "deny")}]
+      commands = [{c.lead, answer(agent, "allow")}, {c.owner, answer(agent, "deny")}]
       refs = for {who, command} <- commands, do: push(who, "command", command)
       results = for ref <- refs do
         assert_reply ref, :ok, %{deliveries: [delivery]}, 2000
@@ -276,28 +276,28 @@ defmodule Polyglot.AgentCommandsTest do
       assert Enum.sort(results) == [{"refused", "already_answered"}, {"sent", nil}]
 
       kill(server(c.id))
-      {:ok, _, sara} = watch(c.app, c.id, "sara")
-      assert [{_, "refused", "already_answered"}] = give(sara, answer(agent, "allow"))
+      {:ok, _, lead} = watch(c.app, c.id, "lead")
+      assert [{_, "refused", "already_answered"}] = give(lead, answer(agent, "allow"))
     end
 
     test "a refused answer opens the question again; an applied one closes it for good", c do
       first = answer(c.agent, "allow")
-      give(c.sara, first)
+      give(c.lead, first)
       report(c.socket, first, c.agent, "refused", "busy")
       second = answer(c.agent, "deny")
-      assert [{_, "sent", nil}] = give(c.olga, second)
+      assert [{_, "sent", nil}] = give(c.owner, second)
       report(c.socket, second, c.agent, "received")
       report(c.socket, second, c.agent, "applied")
-      assert [{_, "refused", "already_answered"}] = give(c.sara, answer(c.agent, "allow"))
+      assert [{_, "refused", "already_answered"}] = give(c.lead, answer(c.agent, "allow"))
     end
 
     test "wrong choices, unknown and closed questions are refused", c do
-      assert [{_, "refused", "invalid"}] = give(c.sara, answer(c.agent, "always allow"))
+      assert [{_, "refused", "invalid"}] = give(c.lead, answer(c.agent, "always allow"))
       other = command("answer", c.agent, %{"request_id" => "q2", "text" => "hi"})
-      assert [{_, "refused", "not_found"}] = give(c.sara, other)
-      assert refuse(c.sara, %{answer(c.agent, "allow") | "target" => %{"role" => "tester"}}) == "invalid"
+      assert [{_, "refused", "not_found"}] = give(c.lead, other)
+      assert refuse(c.lead, %{answer(c.agent, "allow") | "target" => %{"role" => "tester"}}) == "invalid"
       send_events(c.socket, [event(c.agent, "input_closed", %{"request_id" => "q1", "reason" => "timed out"})])
-      assert [{_, "refused", "not_found"}] = give(c.sara, answer(c.agent, "allow"))
+      assert [{_, "refused", "not_found"}] = give(c.lead, answer(c.agent, "allow"))
     end
 
     test "a question id can't be used twice", c do

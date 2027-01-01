@@ -38,7 +38,7 @@ class FakeLink extends EventEmitter {
 function setup(dir = folder()) {
   const link = new FakeLink(), journal = new Journal(dir), { query, runs } = fakeClaude();
   const connector = new Connector({ journal, link });
-  const add = () => connector.add({ name: 'Mona', task: 'do it', query });
+  const add = () => connector.add({ name: 'review-1', task: 'do it', query });
   const send = (agent, command, type, data = {}) => link.emit('delivery', { command, agent: agent.id, type, data, state: 'sent' });
   return { dir, link, journal, runs, connector, add, send };
 }

@@ -27,7 +27,7 @@ defmodule Polyglot.SessionCase do
     app = "agents-#{:rand.uniform(1_000_000_000_000)}"
     {:ok, session} = Sessions.create_session(app, "Login page")
     {:ok, key, raw} = Sessions.create_connector_key(app, "mac-studio")
-    for {id, role} <- [sara: "operator", vera: "viewer", olga: "owner"], do: Sessions.put_member(app, "#{id}", role)
+    for {id, role} <- [lead: "operator", viewer: "viewer", owner: "owner"], do: Sessions.put_member(app, "#{id}", role)
 
     on_exit(fn ->
       Repo.delete_all(from s in Sessions.Session, where: s.app_id == ^app)
@@ -81,7 +81,7 @@ defmodule Polyglot.SessionCase do
 
   def register(socket, data \\ %{}) do
     agent = Ecto.UUID.generate()
-    event = event(agent, "registered", Map.merge(%{"name" => "Mona", "role" => "tester", "can" => @can}, data))
+    event = event(agent, "registered", Map.merge(%{"name" => "review-1", "role" => "tester", "can" => @can}, data))
     assert %{accepted: [_], rejected: []} = send_events(socket, [event])
     agent
   end
@@ -100,7 +100,7 @@ defmodule Polyglot.SessionCase do
   end
 
   def log(app, id, after_seq \\ 0) do
-    {:ok, reply, socket} = watch(app, id, "sara", after_seq)
+    {:ok, reply, socket} = watch(app, id, "lead", after_seq)
     leave(socket)
     reply
   end

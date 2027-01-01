@@ -45,7 +45,7 @@ Everything goes over the WebSocket at `/agents`, opened with `app_id` and `token
 `after` is the last log number the client has; `0` means none. The server replies with `head`, the newest number, the agents as they are at `head`, who is watching, `you` (your own id and role), and up to 500 log entries. If `more` is true, the client sends `catch_up` with its new `after` until it is false.
 
 ```json
-{ "v": 1, "head": 1042, "agents": [], "people": ["sara"], "you": { "id": "sara", "role": "operator" }, "entries": [], "more": false }
+{ "v": 1, "head": 1042, "agents": [], "people": ["lead"], "you": { "id": "lead", "role": "operator" }, "entries": [], "more": false }
 ```
 
 `catch_up` gets the same kind of reply. Its `agents` already include every change up to `head`, so entries up to `head` are history to show, not changes to apply.
@@ -292,17 +292,17 @@ Clients say which version they speak when joining. New event types and optional 
 
 ## 12. Example
 
-Sara asks both reviewers to check the login page. One is offline.
+The lead asks both reviewers to check the login page. One is offline.
 
 | `seq` | Entry |
 |---|---|
-| 210 | Command `0f7b…` from Sara: `sent` to Mona and Omar |
-| 211 | Mona: `received` |
-| 212 | Mona: `applied`, meaning read |
-| 213 | Mona, step: "Opened the login page" |
-| 214 | Omar: `expired`, after 5 minutes offline |
+| 210 | Command `0f7b…` from `lead`: `sent` to `review-1` and `review-2` |
+| 211 | `review-1`: `received` |
+| 212 | `review-1`: `applied`, meaning read |
+| 213 | `review-1`, step: "Opened the login page" |
+| 214 | `review-2`: `expired`, after 5 minutes offline |
 
-Omar never runs it, even after coming back a minute later. Sara sees that and can send it again as a new command.
+`review-2` never runs it, even after coming back a minute later. The lead sees that and can send it again as a new command.
 
 ## 13. What the tests must prove
 

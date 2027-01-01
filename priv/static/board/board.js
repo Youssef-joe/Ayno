@@ -417,7 +417,7 @@ function drawEmpty(any) {
   setText($('empty-title'), 'No agents here yet');
   setText($('empty-text'), 'Start a connector where your agents should work. Put this in agents.json, then run it with a connector key. They show up here by themselves.');
   $('empty-code').hidden = false;
-  setText($('empty-code'), JSON.stringify({ url: location.origin, app: me.app, session: sessionId, agents: [{ name: 'Mona', role: 'reviewer', task: 'Review the login page.', cwd: '/path/to/its/own/folder' }] }, null, 2));
+  setText($('empty-code'), JSON.stringify({ url: location.origin, app: me.app, session: sessionId, agents: [{ name: 'review-1', role: 'reviewer', task: 'Review the login page.', cwd: '/path/to/its/own/folder' }] }, null, 2));
   $('empty-action').hidden = true;
 }
 

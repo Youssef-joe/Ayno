@@ -16,7 +16,7 @@ defmodule Polyglot.StorageResilienceTest do
         id: "evt_001",
         type: "message",
         data: %{text: "hello"},
-        meta: %{user: "alice"}
+        meta: %{user: "user-1"}
       }
 
       result = Polyglot.Storage.store_event(channel, event)

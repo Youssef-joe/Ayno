@@ -1,7 +1,7 @@
 defmodule Mix.Tasks.Ayno.Invite do
   @shortdoc "Gives someone a role and prints a link that signs them in to the board"
   @moduledoc """
-      mix ayno.invite sara operator
+      mix ayno.invite lead operator
 
   Roles: viewer, operator, owner. The server must be running. The link works for one hour and signs
   in whoever opens it, so send it privately.

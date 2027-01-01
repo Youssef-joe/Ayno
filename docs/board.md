@@ -7,10 +7,10 @@ The page where people watch and steer agents together. The server has it at `/bo
 With the server running:
 
 ```bash
-mix ayno.invite sara operator
+mix ayno.invite lead operator
 ```
 
-This gives Sara the role `operator` and prints a link. The link signs in whoever opens it, so send it privately. It works for an hour; once opened, the board renews the sign-in while the tab stays open.
+This gives the user `lead` the role `operator` and prints a link. The link signs in whoever opens it, so send it privately. It works for an hour; once opened, the board renews the sign-in while the tab stays open.
 
 - `viewer` can watch. `operator` can also send commands and create sessions. `owner` can also manage people and connector keys, over [HTTP](agent-sessions.md#http).
 - For another server or app, set `AYNO_URL`, `AYNO_APP` and `AYNO_API_KEY`.

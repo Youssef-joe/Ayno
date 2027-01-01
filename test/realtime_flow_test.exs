@@ -31,7 +31,7 @@ defmodule Polyglot.RealtimeFlowTest do
   end
 
   test "connect, join, publish, receive", %{app: app} do
-    params = %{"app_id" => app, "token" => token(app, "alice")}
+    params = %{"app_id" => app, "token" => token(app, "user-1")}
     assert {:ok, socket} = connect(Polyglot.Gateway.Socket, params)
     assert {:ok, _, _} = subscribe_and_join(socket, "room:lobby", %{})
 
@@ -41,7 +41,7 @@ defmodule Polyglot.RealtimeFlowTest do
   end
 
   test "another app's events never arrive", %{app: app, other_app: other} do
-    params = %{"app_id" => app, "token" => token(app, "alice")}
+    params = %{"app_id" => app, "token" => token(app, "user-1")}
     {:ok, socket} = connect(Polyglot.Gateway.Socket, params)
     {:ok, _, _} = subscribe_and_join(socket, "room:lobby", %{})
 
@@ -75,15 +75,15 @@ defmodule Polyglot.RealtimeFlowTest do
 
   test "missing, unsigned, tampered and cross-app tokens are refused",
        %{app: app, other_app: other} do
-    [header, claims, _signature] = String.split(token(app, "alice"), ".")
+    [header, claims, _signature] = String.split(token(app, "user-1"), ".")
     exp = System.system_time(:second) + 600
-    unsigned = Base.url_encode64(Jason.encode!(%{sub: "alice", app_id: app, exp: exp}))
+    unsigned = Base.url_encode64(Jason.encode!(%{sub: "user-1", app_id: app, exp: exp}))
 
     for bad <- [
           "valid_token_alice",
           "dev.#{unsigned}.sig",
           "#{header}.#{claims}.AAAA",
-          token(other, "alice")
+          token(other, "user-1")
         ] do
       assert :error = connect(Polyglot.Gateway.Socket, %{"app_id" => app, "token" => bad})
     end

@@ -83,7 +83,7 @@ defmodule Polyglot.HTTPAPIValidationTest do
           user: %{
             id: "123",
             profile: %{
-              name: "Alice",
+              name: "User 1",
               settings: %{
                 notifications: true
               }
@@ -319,7 +319,7 @@ defmodule Polyglot.HTTPAPIValidationTest do
         id: "evt_001",
         type: "message",
         data: %{text: "hello"},
-        meta: %{user: "alice"}
+        meta: %{user: "user-1"}
       }
 
       {:ok, json} = Jason.encode(event)

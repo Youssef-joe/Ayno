@@ -20,7 +20,7 @@ const { query } = fakeClaude((claude) => {
 const link = new Link({ ...where, alive: () => connector.alive(), heartbeatMs: 1_000 });
 const connector = new Connector({ journal: new Journal(join(dir, 'home')), link });
 link.once('up', () => {
-  const agent = connector.add({ name: 'Mona', role: 'tester', task: 'talk', query });
+  const agent = connector.add({ name: 'review-1', role: 'tester', task: 'talk', query });
   agent.on('event', ({ type, data }) => type === 'message' && appendFileSync(join(dir, 'said'), `${data.text}\n`));
 });
 link.run();
