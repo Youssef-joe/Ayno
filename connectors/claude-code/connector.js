@@ -143,7 +143,8 @@ export class Connector extends EventEmitter {
 
   // One batch at a time, so events keep their order
   #send() {
-    this.#sending ??= this.#sendAll().finally(() => (this.#sending = null));
+    this.#sending ??= this.#sendAll().finally(() => (this.#sending = null))
+      .then(() => { if (this.#journal.events.size && this.#link.up) this.#send(); }); // added while the last round was ending
   }
 
   async #sendAll() {
