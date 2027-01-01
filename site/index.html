@@ -31,7 +31,7 @@
 curl -X POST $AYNO/tokens \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $KEY" \
-  -d '{"user_id": "sara"}'</pre></div>
+  -d '{"user_id": "lead"}'</pre></div>
 <div><h3>Subscribe</h3><p>The browser connects and joins a channel.</p><pre>const socket = new Socket(
   "ws://localhost:4000/socket",
   { params: { app_id: "shop", token } }
@@ -54,7 +54,7 @@ ch.join();</pre></div>
 <p class="lead">Agents now run for minutes and touch real systems. We are building live sessions that a whole team can follow and control.</p>
 <ul><li>Two people can answer an approval, and only the first answer counts.</li><li>Stop reaches the agent. Closing a tab does not stop it.</li><li>Someone who joins late sees the full run in order.</li></ul></div>
 <div class="desk"><ol id="log" aria-live="polite"></ol>
-<div id="acts"><button class="key" data-a="Mona"><i></i>Mona approves</button><button class="key" data-a="Omar"><i></i>Omar approves</button><button class="key halt" data-a="stop"><i></i>Stop</button></div>
+<div id="acts"><button class="key" data-a="Laptop"><i></i>Laptop approves</button><button class="key" data-a="Phone"><i></i>Phone approves</button><button class="key halt" data-a="stop"><i></i>Stop</button></div>
 <button class="btn alt" id="reset" hidden>Run it again</button><p class="note">A design preview with sample data.</p></div>
 </div></section>
 
@@ -68,7 +68,7 @@ const $=s=>document.querySelector(s),start=['Agent started: refund for order 104
 const add=(t,k)=>{const li=document.createElement('li'),s=document.createElement('span');s.textContent=++n;li.append(s,t);if(k)li.className='key-line';$('#log').append(li)};
 const keys=[...document.querySelectorAll('.key')],reset=()=>{n=0;$('#log').replaceChildren();start.forEach((t,i)=>add(t,i==2));keys.forEach(k=>{k.disabled=false;k.classList.remove('won')});$('#reset').hidden=true};
 $('#acts').onclick=e=>{const k=e.target.closest('.key');if(!k||k.disabled)return;const a=k.dataset.a;
- if(a=='stop')add('Stopped. No refund was made.',1);else{add(a+' approved',1);add((a=='Mona'?'Omar':'Mona')+' also pressed approve: already decided');add('Refund of $84.00 sent once')}
+ if(a=='stop')add('Stopped. No refund was made.',1);else{add(a+' approved',1);add((a=='Laptop'?'Phone':'Laptop')+' also pressed approve: already decided');add('Refund of $84.00 sent once')}
  keys.forEach(x=>x.disabled=true);k.classList.add('won');$('#reset').hidden=false};
 $('#reset').onclick=reset;reset();
 }</script></body></html>

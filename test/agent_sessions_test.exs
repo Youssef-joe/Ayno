@@ -16,8 +16,8 @@ defmodule Polyglot.AgentSessionsTest do
 
   describe "watching" do
     test "two people see the same agents and log, within a second", c do
-      {:ok, _, _} = watch(c.app, c.id, "sara")
-      {:ok, _, _} = watch(c.app, c.id, "vera")
+      {:ok, _, _} = watch(c.app, c.id, "lead")
+      {:ok, _, _} = watch(c.app, c.id, "viewer")
       socket = connector(c.app, c.id, c.key)
       agent = register(socket)
       send_events(socket, [event(agent, "status", %{"status" => "working"}), step(agent)])
@@ -36,7 +36,7 @@ defmodule Polyglot.AgentSessionsTest do
       agents = for _ <- 1..7, do: register(socket)
       for agent <- agents, do: send_events(socket, for(_ <- 1..90, do: step(agent)))
 
-      {:ok, first, watcher} = watch(c.app, c.id, "sara", 10)
+      {:ok, first, watcher} = watch(c.app, c.id, "lead", 10)
       assert first.head == 637 and first.more
       assert Enum.map(first.entries, & &1.seq) == Enum.to_list(11..510)
 
@@ -47,15 +47,15 @@ defmodule Polyglot.AgentSessionsTest do
     end
 
     test "shows who is watching", c do
-      {:ok, %{people: ["sara"]}, _} = watch(c.app, c.id, "sara")
-      {:ok, %{people: ["sara", "vera"]}, vera} = watch(c.app, c.id, "vera")
-      assert_push "people", %{people: ["sara", "vera"]}
-      leave(vera)
-      assert_push "people", %{people: ["sara"]}
+      {:ok, %{people: ["lead"]}, _} = watch(c.app, c.id, "lead")
+      {:ok, %{people: ["lead", "viewer"]}, viewer} = watch(c.app, c.id, "viewer")
+      assert_push "people", %{people: ["lead", "viewer"]}
+      leave(viewer)
+      assert_push "people", %{people: ["lead"]}
     end
 
     test "nothing published elsewhere can pose as a session event", c do
-      {:ok, _, _} = watch(c.app, c.id, "sara")
+      {:ok, _, _} = watch(c.app, c.id, "lead")
       body = %{type: "step", data: %{}}
       assert {400, _} = http(:post, c.app, "/channels/session:#{c.id}/publish", body)
       assert {400, _} = http(:post, c.app, "/channels/session%3A#{c.id}/publish", body)
@@ -69,18 +69,18 @@ defmodule Polyglot.AgentSessionsTest do
     test "outsiders, other apps and wrong versions can't join", c do
       assert {:error, %{error: "not_allowed"}} = watch(c.app, c.id, "nobody")
       other = "#{c.app}-other"
-      Sessions.put_member(other, "sara", "owner")
+      Sessions.put_member(other, "lead", "owner")
       on_exit(fn -> Repo.delete_all(from u in Polyglot.Operational.UserRecord, where: u.app_id == ^other) end)
-      assert {:error, %{error: "not_found"}} = watch(other, c.id, "sara")
-      assert {:error, %{error: "not_found"}} = watch(c.app, "not-a-uuid", "sara")
+      assert {:error, %{error: "not_found"}} = watch(other, c.id, "lead")
+      assert {:error, %{error: "not_found"}} = watch(c.app, "not-a-uuid", "lead")
 
       assert {:error, %{error: "unsupported_version", supported: [1]}} =
-               subscribe_and_join(person(c.app, "sara"), "session:#{c.id}", %{"v" => 2})
+               subscribe_and_join(person(c.app, "lead"), "session:#{c.id}", %{"v" => 2})
     end
 
     test "people can't send events and connectors can't read the log", c do
-      {:ok, _, sara} = watch(c.app, c.id, "sara")
-      ref = push(sara, "events", %{"events" => []})
+      {:ok, _, lead} = watch(c.app, c.id, "lead")
+      ref = push(lead, "events", %{"events" => []})
       assert_reply ref, :error, %{error: "invalid"}
       ref = push(connector(c.app, c.id, c.key), "catch_up", %{"after" => 0})
       assert_reply ref, :error, %{error: "invalid"}
@@ -103,15 +103,15 @@ defmodule Polyglot.AgentSessionsTest do
     end
 
     test "removing a person or revoking a key works at once", c do
-      sara = Sessions.socket_id(c.app, {:person, "sara"})
+      lead = Sessions.socket_id(c.app, {:person, "lead"})
       mac = Sessions.socket_id(c.app, {:connector, c.key.id})
-      Enum.each([sara, mac], &@endpoint.subscribe/1)
-      {:ok, _, watcher} = watch(c.app, c.id, "sara")
-      assert watcher.id == sara
+      Enum.each([lead, mac], &@endpoint.subscribe/1)
+      {:ok, _, watcher} = watch(c.app, c.id, "lead")
+      assert watcher.id == lead
       assert connector(c.app, c.id, c.key).id == mac
 
-      Sessions.remove_member(c.app, "sara")
-      assert_receive %{topic: ^sara, event: "disconnect"}
+      Sessions.remove_member(c.app, "lead")
+      assert_receive %{topic: ^lead, event: "disconnect"}
       ref = push(watcher, "catch_up", %{"after" => 0})
       assert_reply ref, :error, %{error: "not_allowed"}
 
@@ -124,16 +124,16 @@ defmodule Polyglot.AgentSessionsTest do
     test "a connection closes when its token runs out, unless it is renewed", c do
       soon = System.system_time(:second) + 2
       join = &subscribe_and_join(&1, "session:#{c.id}", %{"v" => 1})
-      {:ok, _, short} = join.(%{person(c.app, "sara") | assigns: %{app_id: c.app, who: {:person, "sara"}, exp: soon}})
-      {:ok, _, renewed} = join.(%{person(c.app, "vera") | assigns: %{app_id: c.app, who: {:person, "vera"}, exp: soon}})
+      {:ok, _, short} = join.(%{person(c.app, "lead") | assigns: %{app_id: c.app, who: {:person, "lead"}, exp: soon}})
+      {:ok, _, renewed} = join.(%{person(c.app, "viewer") | assigns: %{app_id: c.app, who: {:person, "viewer"}, exp: soon}})
       ref = push(renewed, "renew", %{})
       assert_reply ref, :ok, %{token: token, expires_in: 3600}
-      assert {:ok, "vera"} = Auth.verify_token(token, c.app)
+      assert {:ok, "viewer"} = Auth.verify_token(token, c.app)
 
       short_pid = short.channel_pid
       assert_receive {:EXIT, ^short_pid, {:shutdown, :token_expired}}, 3500
       assert Process.alive?(renewed.channel_pid)
-      expired = %{person(c.app, "sara") | assigns: %{app_id: c.app, who: {:person, "sara"}, exp: soon - 5}}
+      expired = %{person(c.app, "lead") | assigns: %{app_id: c.app, who: {:person, "lead"}, exp: soon - 5}}
       assert {:error, %{error: "token_expired"}} = join.(expired)
     end
   end
@@ -198,7 +198,7 @@ defmodule Polyglot.AgentSessionsTest do
     test "a lost connector takes its agents offline but keeps their status", c do
       socket = connector(c.app, c.id, c.key)
       agent = register(socket, %{"status" => "working"})
-      {:ok, _, _} = watch(c.app, c.id, "sara")
+      {:ok, _, _} = watch(c.app, c.id, "lead")
       kill(socket.channel_pid)
       assert_push "entry", %{type: "agent_offline", agent: ^agent, by: %{kind: "server"}}
       assert %{agents: [%{status: "working", online: false}]} = log(c.app, c.id)
@@ -211,7 +211,7 @@ defmodule Polyglot.AgentSessionsTest do
     test "a silent connector's agents go offline", c do
       Application.put_env(:polyglot, :sessions, heartbeat_timeout_ms: 300)
       on_exit(fn -> Application.delete_env(:polyglot, :sessions) end)
-      {:ok, _, _} = watch(c.app, c.id, "sara")
+      {:ok, _, _} = watch(c.app, c.id, "lead")
       agent = register(connector(c.app, c.id, c.key))
       assert_push "entry", %{type: "agent_offline", agent: ^agent}, 1000
     end
@@ -256,20 +256,20 @@ defmodule Polyglot.AgentSessionsTest do
 
     test "one session failing leaves the others alone", c do
       {:ok, other} = Sessions.create_session(c.app, "Other")
-      {:ok, _, a} = watch(c.app, c.id, "sara")
-      {:ok, _, b} = watch(c.app, other.id, "sara")
+      {:ok, _, a} = watch(c.app, c.id, "lead")
+      {:ok, _, b} = watch(c.app, other.id, "lead")
       before = server(other.id)
       kill(server(c.id))
       a_pid = a.channel_pid
       assert_receive {:EXIT, ^a_pid, {:shutdown, :session_restarted}}
       assert Process.alive?(b.channel_pid) and server(other.id) == before
-      assert {:ok, _, _} = watch(c.app, c.id, "sara")
+      assert {:ok, _, _} = watch(c.app, c.id, "lead")
     end
 
     test "after a restart, agents nobody reports on are shown offline", c do
       agent = register(connector(c.app, c.id, c.key))
       kill(server(c.id))
-      {:ok, _, _} = watch(c.app, c.id, "sara")
+      {:ok, _, _} = watch(c.app, c.id, "lead")
       _ = :sys.get_state(server(c.id))
       assert %{agents: [%{id: ^agent, online: false}]} = log(c.app, c.id)
     end
@@ -277,7 +277,7 @@ defmodule Polyglot.AgentSessionsTest do
     test "a write that succeeded although it looked failed is picked up", c do
       socket = connector(c.app, c.id, c.key)
       agent = register(socket)
-      {:ok, _, _} = watch(c.app, c.id, "sara")
+      {:ok, _, _} = watch(c.app, c.id, "lead")
 
       Repo.insert!(%Sessions.Entry{
         session_id: c.id, seq: 2, id: Ecto.UUID.generate(), at: DateTime.utc_now(),
@@ -300,17 +300,17 @@ defmodule Polyglot.AgentSessionsTest do
         [{"authorization", "Bearer #{token}"}]
       end
 
-      assert {200, %{"sessions" => [_]}} = http(:get, c.app, "/agents/sessions", nil, auth.("vera"))
-      assert {403, _} = http(:post, c.app, "/agents/sessions", %{name: "x"}, auth.("vera"))
-      assert {201, %{"id" => id}} = http(:post, c.app, "/agents/sessions", %{name: "x"}, auth.("sara"))
-      assert {400, _} = http(:post, c.app, "/agents/sessions", %{}, auth.("sara"))
-      assert {403, _} = http(:delete, c.app, "/agents/sessions/#{id}", nil, auth.("sara"))
-      assert {403, _} = http(:put, c.app, "/agents/members/sara", %{role: "owner"}, auth.("sara"))
+      assert {200, %{"sessions" => [_]}} = http(:get, c.app, "/agents/sessions", nil, auth.("viewer"))
+      assert {403, _} = http(:post, c.app, "/agents/sessions", %{name: "x"}, auth.("viewer"))
+      assert {201, %{"id" => id}} = http(:post, c.app, "/agents/sessions", %{name: "x"}, auth.("lead"))
+      assert {400, _} = http(:post, c.app, "/agents/sessions", %{}, auth.("lead"))
+      assert {403, _} = http(:delete, c.app, "/agents/sessions/#{id}", nil, auth.("lead"))
+      assert {403, _} = http(:put, c.app, "/agents/members/lead", %{role: "owner"}, auth.("lead"))
       assert {403, _} = http(:get, c.app, "/agents/connector-keys", nil, auth.("nobody"))
       assert {401, _} = http(:get, c.app, "/agents/sessions", nil, [])
 
-      assert {204, _} = http(:put, c.app, "/agents/members/new", %{role: "viewer"}, auth.("olga"))
-      assert {400, _} = http(:put, c.app, "/agents/members/new", %{role: "admin"}, auth.("olga"))
+      assert {204, _} = http(:put, c.app, "/agents/members/new", %{role: "viewer"}, auth.("owner"))
+      assert {400, _} = http(:put, c.app, "/agents/members/new", %{role: "admin"}, auth.("owner"))
       assert {200, %{"members" => members}} = http(:get, c.app, "/agents/members")
       assert %{"user_id" => "new", "role" => "viewer"} in members
       assert {204, _} = http(:delete, c.app, "/agents/members/new")
@@ -331,12 +331,12 @@ defmodule Polyglot.AgentSessionsTest do
 
     test "deleting a session removes its log and closes it", c do
       register(connector(c.app, c.id, c.key))
-      {:ok, _, watcher} = watch(c.app, c.id, "sara")
+      {:ok, _, watcher} = watch(c.app, c.id, "lead")
       pid = watcher.channel_pid
       assert {404, _} = http(:delete, c.app <> "x", "/agents/sessions/#{c.id}")
       assert {204, _} = http(:delete, c.app, "/agents/sessions/#{c.id}")
       assert_receive {:EXIT, ^pid, _}
-      assert {:error, %{error: "not_found"}} = watch(c.app, c.id, "sara")
+      assert {:error, %{error: "not_found"}} = watch(c.app, c.id, "lead")
       refute Repo.exists?(from e in Sessions.Entry, where: e.session_id == ^c.id)
     end
 

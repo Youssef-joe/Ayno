@@ -19,8 +19,8 @@ AYNO_CONNECTOR_KEY=... node run.js agents.json
   "app": "demo-app",
   "session": "<session id>",
   "agents": [
-    { "name": "Mona", "role": "reviewer", "instructions": "Only read, never edit.", "task": "Review the login page.", "cwd": "/work/app-review" },
-    { "name": "Omar", "role": "builder", "cwd": "/work/app-build", "model": "haiku" }
+    { "name": "review-1", "role": "reviewer", "instructions": "Only read, never edit.", "task": "Review the login page.", "cwd": "/work/app-review" },
+    { "name": "build-1", "role": "builder", "cwd": "/work/app-build", "model": "haiku" }
   ]
 }
 ```

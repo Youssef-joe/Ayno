@@ -17,14 +17,14 @@ const files = (name) => {
   const count = (kind) => readdirSync(at).filter((f) => f.startsWith(`${kind}-`)).length;
   return { at, count, has: (f) => existsSync(join(at, f)), read: (f) => readFileSync(join(at, f), 'utf8') };
 };
-const mona = files('mona'), omar = files('omar');
+const ticker = files('ticker'), asker = files('asker');
 const began = Date.now();
 const log = (...a) => console.log(((Date.now() - began) / 1000).toFixed(1).padStart(5), ...a);
 
 let connector;
 try {
   await startServer();
-  const { session, key } = await newSession({ sara: 'operator', ben: 'operator' });
+  const { session, key } = await newSession({ lead: 'operator', partner: 'operator' });
   writeFileSync(join(dir, 'agents.json'), JSON.stringify({
     url: URL_, app: APP, session,
     options: {
@@ -36,12 +36,12 @@ try {
     },
     agents: [
       {
-        name: 'Mona', role: 'ticker', cwd: mona.at, model: 'haiku',
+        name: 'tick-1', role: 'ticker', cwd: ticker.at, model: 'haiku',
         instructions: 'Your role code is R1. Always pass your current role code as the third argument of tick.mjs.',
         task: 'Run `node tick.mjs 1 green <role code>`, then the same with 2, 3 and so on up to 40. One Bash call at a time, in the foreground. Run no other commands.',
       },
       {
-        name: 'Omar', role: 'asker', cwd: omar.at, model: 'haiku',
+        name: 'ask-1', role: 'asker', cwd: asker.at, model: 'haiku',
         task: 'First ask me with the AskUserQuestion tool which colour to use, with the options red and blue. Then run `node env.mjs` once. Then run `node tick.mjs 1 <the colour> R9`, then the same with 2, 3 and so on up to 40, one Bash call at a time, in the foreground. Run no other commands.',
       },
     ],
@@ -51,87 +51,87 @@ try {
       env: { ...process.env, AYNO_CONNECTOR_KEY: key, AYNO_HOME: join(dir, 'home') }, stdio: 'inherit',
     });
   };
-  const [sara, ben] = await Promise.all(['sara', 'ben'].map((name) => new Person(name, session).watch()));
+  const [lead, partner] = await Promise.all(['lead', 'partner'].map((name) => new Person(name, session).watch()));
   start();
-  const id = (name) => until(name, () => sara.entries.find((e) => e.type === 'registered' && e.data.name === name)?.agent);
-  const m = await id('Mona'), o = await id('Omar');
-  const applied = (what, command) => until(what, () => [sara, ben].every((p) => p.state(command) === 'applied'));
-  const asked = (kind) => until(`a ${kind}`, () => ben.of(o, 'needs_input').find((e) => e.data.kind === kind)?.data);
+  const id = (name) => until(name, () => lead.entries.find((e) => e.type === 'registered' && e.data.name === name)?.agent);
+  const m = await id('tick-1'), o = await id('ask-1');
+  const applied = (what, command) => until(what, () => [lead, partner].every((p) => p.state(command) === 'applied'));
+  const asked = (kind) => until(`a ${kind}`, () => partner.of(o, 'needs_input').find((e) => e.data.kind === kind)?.data);
 
-  // Omar asks, while Mona works
+  // ask-1 asks, while tick-1 works
   const omarsPart = (async () => {
     const question = await asked('question');
-    await applied('the answer', await ben.command(o, 'answer', { request_id: question.request_id, choice: question.choices.find((c) => /blue/i.test(c)) }));
+    await applied('the answer', await partner.command(o, 'answer', { request_id: question.request_id, choice: question.choices.find((c) => /blue/i.test(c)) }));
     const permission = await asked('permission');
     assert.match(permission.prompt, /node env\.mjs/);
     await sleep(500);
-    assert.ok(!omar.has('env'), 'ran before anyone allowed it');
-    const both = await Promise.all([sara, ben].map((p) => p.command(o, 'answer', { request_id: permission.request_id, choice: 'allow' })));
-    await until('one answer to win', () => both.map((c) => sara.state(c)).sort().join() === 'applied,refused');
-    await until('the allowed command', () => omar.has('env'));
-    assert.equal(omar.read('env'), 'no key');
-    await until('a blue tick', () => omar.has('done-1'), 40_000);
-    assert.equal(omar.read('done-1').toLowerCase(), 'blue r9');
+    assert.ok(!asker.has('env'), 'ran before anyone allowed it');
+    const both = await Promise.all([lead, partner].map((p) => p.command(o, 'answer', { request_id: permission.request_id, choice: 'allow' })));
+    await until('one answer to win', () => both.map((c) => lead.state(c)).sort().join() === 'applied,refused');
+    await until('the allowed command', () => asker.has('env'));
+    assert.equal(asker.read('env'), 'no key');
+    await until('a blue tick', () => asker.has('done-1'), 40_000);
+    assert.equal(asker.read('done-1').toLowerCase(), 'blue r9');
     log('PASS a question and a permission request were answered from outside, once each');
   })();
   omarsPart.catch(() => {}); // looked at below
 
-  await until('the first tick', () => mona.has('done-1'));
-  await applied('the instruction', await sara.command(m, 'instruct', { text: 'From now on use the colour blue instead of green.' }));
-  let next = mona.count('started') + 1;
-  await until('a blue tick', () => mona.has(`done-${next}`));
-  assert.equal(mona.read(`done-${next}`), 'blue R1');
+  await until('the first tick', () => ticker.has('done-1'));
+  await applied('the instruction', await lead.command(m, 'instruct', { text: 'From now on use the colour blue instead of green.' }));
+  let next = ticker.count('started') + 1;
+  await until('a blue tick', () => ticker.has(`done-${next}`));
+  assert.equal(ticker.read(`done-${next}`), 'blue R1');
   log('PASS instruction followed mid-run');
 
-  await applied('the pause', await ben.command(m, 'pause'));
-  const held = mona.count('started');
-  assert.equal(mona.count('done'), held, 'paused in the middle of a command');
+  await applied('the pause', await partner.command(m, 'pause'));
+  const held = ticker.count('started');
+  assert.equal(ticker.count('done'), held, 'paused in the middle of a command');
   killServer();
   await sleep(500);
   await startServer();
-  await until('both agents back online', () => [m, o].every((a) => sara.of(a, 'agent_online').length));
-  assert.equal(mona.count('started'), held);
-  assert.equal(sara.status(m), 'paused');
-  await applied('resume', await sara.command(m, 'resume'));
-  await until('work after resuming', () => mona.count('done') > held);
+  await until('both agents back online', () => [m, o].every((a) => lead.of(a, 'agent_online').length));
+  assert.equal(ticker.count('started'), held);
+  assert.equal(lead.status(m), 'paused');
+  await applied('resume', await lead.command(m, 'resume'));
+  await until('work after resuming', () => ticker.count('done') > held);
   log('PASS paused, survived a server crash, resumed');
 
-  await applied('the role', await sara.command(m, 'set_role', { role: 'reviewer', instructions: 'Your role code is R2. Always pass your current role code as the third argument of tick.mjs.' }));
-  next = mona.count('started') + 1;
-  await until('a tick in the new role', () => mona.has(`done-${next}`));
-  for (let n = 1; n <= next; n++) assert.ok(mona.has(`done-${n}`), `step ${n} was skipped`);
-  assert.equal(mona.read(`done-${next}`), 'blue R2');
+  await applied('the role', await lead.command(m, 'set_role', { role: 'reviewer', instructions: 'Your role code is R2. Always pass your current role code as the third argument of tick.mjs.' }));
+  next = ticker.count('started') + 1;
+  await until('a tick in the new role', () => ticker.has(`done-${next}`));
+  for (let n = 1; n <= next; n++) assert.ok(ticker.has(`done-${n}`), `step ${n} was skipped`);
+  assert.equal(ticker.read(`done-${next}`), 'blue R2');
   log('PASS role changed mid-run, no step skipped');
 
   await omarsPart;
-  await until('a command in progress', () => mona.count('started') > mona.count('done'));
-  await applied('the stop', await ben.command(m, 'stop'));
-  const stopped = mona.count('done'), omarAt = omar.count('done');
-  await until('Omar to carry on', () => omar.count('done') > omarAt);
+  await until('a command in progress', () => ticker.count('started') > ticker.count('done'));
+  await applied('the stop', await partner.command(m, 'stop'));
+  const stopped = ticker.count('done'), askerAt = asker.count('done');
+  await until('ask-1 to carry on', () => asker.count('done') > askerAt);
   await sleep(1_000);
-  assert.equal(mona.count('done'), stopped);
-  assert.ok(mona.count('started') > stopped, 'the running command should have been cut off');
+  assert.equal(ticker.count('done'), stopped);
+  assert.ok(ticker.count('started') > stopped, 'the running command should have been cut off');
   log('PASS one agent stopped, the other carried on');
 
-  await until('a command in progress', () => omar.count('started') > omar.count('done'));
-  const before = omar.count('started');
+  await until('a command in progress', () => asker.count('started') > asker.count('done'));
+  const before = asker.count('started');
   connector.kill('SIGKILL');
   await sleep(5_000);
-  log(`INFO in the 5 seconds after the connector was killed, Omar started ${omar.count('started') - before} more commands`);
+  log(`INFO in the 5 seconds after the connector was killed, ask-1 started ${asker.count('started') - before} more commands`);
   start();
-  await until('Omar to be reported as gone', () => sara.of(o, 'status').at(-1)?.data.ended);
-  const after = omar.count('started');
+  await until('ask-1 to be reported as gone', () => lead.of(o, 'status').at(-1)?.data.ended);
+  const after = asker.count('started');
   await sleep(4_000);
-  assert.equal(omar.count('started'), after);
+  assert.equal(asker.count('started'), after);
   log('PASS after a connector crash its agent is reported as failed and does nothing more');
 
-  // From Mona's command really starting to Sara seeing the step. The step is sent first, so this can be below zero.
-  const steps = sara.of(m, 'step').map((e, n) => e.live && mona.has(`started-${n + 1}`) ? e.seen - statSync(join(mona.at, `started-${n + 1}`)).mtimeMs : 0);
-  const slowest = Math.round(Math.max(...steps)), relay = Math.max(...sara.entries.filter((e) => e.live).map((e) => e.seen - Date.parse(e.at)));
+  // From tick-1's command really starting to the lead seeing the step. The step is sent first, so this can be below zero.
+  const steps = lead.of(m, 'step').map((e, n) => e.live && ticker.has(`started-${n + 1}`) ? e.seen - statSync(join(ticker.at, `started-${n + 1}`)).mtimeMs : 0);
+  const slowest = Math.round(Math.max(...steps)), relay = Math.max(...lead.entries.filter((e) => e.live).map((e) => e.seen - Date.parse(e.at)));
   assert.ok(slowest < 1_000 && relay < 1_000, `a step took ${slowest} ms, the server ${relay} ms`);
-  assert.deepEqual(sara.entries.map((e) => e.id), ben.entries.map((e) => e.id));
-  assert.ok(!JSON.stringify(sara.entries).includes(key));
-  log(`PASS both people have the same ${sara.entries.length} entries. Slowest live entry from server to person: ${relay} ms. Steps showed at most ${slowest} ms after the command began`);
+  assert.deepEqual(lead.entries.map((e) => e.id), partner.entries.map((e) => e.id));
+  assert.ok(!JSON.stringify(lead.entries).includes(key));
+  log(`PASS both people have the same ${lead.entries.length} entries. Slowest live entry from server to person: ${relay} ms. Steps showed at most ${slowest} ms after the command began`);
   console.log(`\nAll checks passed. Files: ${dir}`);
 } catch (error) {
   console.error('\nFAILED', error, `\nFiles: ${dir}`);

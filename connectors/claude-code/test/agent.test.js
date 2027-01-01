@@ -8,7 +8,7 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
 
 function setup(config) {
   const { query, runs } = fakeClaude();
-  const agent = new Agent({ name: 'Mona', role: 'tester', task: 'do it', query, ...config });
+  const agent = new Agent({ name: 'review-1', role: 'tester', task: 'do it', query, ...config });
   const events = [], states = [];
   agent.on('event', (e) => events.push(e));
   agent.on('command', (c) => states.push(`${c.id}:${c.state}`));

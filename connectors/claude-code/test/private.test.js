@@ -48,7 +48,7 @@ test('leaves ordinary text alone', () => {
 });
 
 test('keeps events within the size limit and says so', () => {
-  const data = clean({ text: '😀"\n'.repeat(20_000), name: 'Mona', empty: '', none: undefined });
+  const data = clean({ text: '😀"\n'.repeat(20_000), name: 'review-1', empty: '', none: undefined });
   assert.ok(bytes(data) <= 16_000);
   assert.equal(data.truncated, true);
   assert.deepEqual(Object.keys(data), ['text', 'name', 'truncated']);
