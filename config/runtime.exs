@@ -19,6 +19,15 @@ jwt_secret =
 app_port = System.get_env("APP_PORT", "4000") |> String.to_integer()
 app_env = config_env()
 
+# Outside production the demo key is public, so only this computer can connect unless APP_BIND says so
+app_bind =
+  case System.get_env("APP_BIND", if(app_env == :prod, do: "0.0.0.0", else: "127.0.0.1"))
+       |> String.to_charlist()
+       |> :inet.parse_address() do
+    {:ok, ip} -> ip
+    {:error, _} -> raise("APP_BIND must be an IP address, such as 127.0.0.1 or 0.0.0.0")
+  end
+
 parse_bool = fn value, default ->
   case String.downcase(System.get_env(value, default)) do
     "1" -> true
@@ -48,7 +57,7 @@ config :polyglot, Polyglot.Repo,
 
 config :polyglot, Polyglot.Gateway.Endpoint,
   pubsub_server: Polyglot.PubSub,
-  http: [port: app_port],
+  http: [ip: app_bind, port: app_port],
   server: true,
   secret_key_base: secret_key_base,
   url: [host: System.get_env("APP_HOST", "localhost"), port: app_port],
