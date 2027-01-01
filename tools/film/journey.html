@@ -1,0 +1,25 @@
+<!doctype html><body style="margin:0;background:#000"><script src="../../site/journey.js"></script><script>
+// draw(progress, width, height, tall) paints one frame and returns it as WebP
+const big = document.createElement('canvas'), out = document.createElement('canvas'); document.body.append(out);
+const gl = big.getContext('webgl', { preserveDrawingBuffer: true }); let P;
+async function setup(source) {
+  P = gl.createProgram();
+  for (const [type, text] of [[gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'], [gl.FRAGMENT_SHADER, source]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(P, s); }
+  gl.bindAttribLocation(P, 0, 'p'); gl.linkProgram(P); if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(P)); gl.useProgram(P);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+}
+function draw(p, w, h, over, quality, change) {
+  const s = { ...journey.at(p, w < h), ...change }, set = (name, ...v) => { const l = gl.getUniformLocation(P, name); if (l) gl[`uniform${v.length}f`](l, ...v); };
+  big.width = w * over; big.height = h * over; out.width = w; out.height = h; gl.viewport(0, 0, big.width, big.height);
+  set('res', big.width, big.height);
+  for (const k of ['eye', 'aim', 'low', 'mid', 'top', 'glow', 'orbc', 'tone']) set(k, ...s[k]);
+  const n = Math.hypot(...s.sun); set('sun', ...s.sun.map((x) => x / n));
+  set('lens', s.lens); set('shift', ...s.shift);
+  for (const k of ['orb', 'fog', 'dust', 'stars']) set(k, s[k]);
+  set('time', 3 + p * 60); set('turn', s.turn); set('roll', s.roll);
+  gl.uniform3fv(gl.getUniformLocation(P, 'folk[0]'), s.folk.flatMap(([x, z]) => [x, z, 1]));
+  gl.enable(gl.SCISSOR_TEST); for (let y = 0; y < big.height; y += 128) { gl.scissor(0, y, big.width, 128); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish(); }
+  const c = out.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(big, 0, 0, w, h);
+  return out.toDataURL('image/webp', quality).split(',')[1];
+}
+</script></body>
