@@ -1,7 +1,7 @@
-// The three pretend agents in the desert, and the samples in the scenes below
+// The three pretend agents in the desert
 {
 const $ = (s) => document.querySelector(s), folk = $('#folk'), canvas = $('#scene');
-const names = ['review-1', 'build-1', 'docs-1'], says = { on: 'Working', last: 'Finishing a command', held: 'Paused', gone: 'Stopped' };
+const names = ['review-1', 'build-1', 'deploy-1'], says = { on: 'Working', last: 'Finishing a command', held: 'Paused', gone: 'Stopped' };
 folk.innerHTML = names.map((name) => `<div class="folk" data-s="on"><svg viewBox="0 0 120 130" aria-hidden="true">
 <radialGradient id="g-${name}"><stop stop-color="#5ff0e0" stop-opacity=".9"/><stop offset="1" stop-color="#5ff0e0" stop-opacity="0"/></radialGradient>
 <path d="M44 94 C38 118 22 150 4 176 L74 176 C78 150 78 118 76 94Z" fill="#35150b" opacity=".42"/>
@@ -28,23 +28,5 @@ try { scene = Scene(canvas, { onReach }); } catch (error) { console.error(error)
 const place = () => scene.layout().forEach(({ x, y, scale }, i) => { people[i].style.transform = `translate(${x}px,${y}px)`; people[i].querySelector('svg').style.transform = `scale(${scale})`; people[i].querySelector('svg').style.transformOrigin = '50% 74%'; });
 addEventListener('resize', place); place(); buttons();
 $('.speak').onclick = ({ target }) => { const what = target.dataset.do; if (!what) return; clearTimeout(timer); order = what; scene.send(); };
-
-
-// Watch: steps arrive one by one
-const steps = ['Read login.ts', 'Run the login tests', 'The form accepts an empty password. Adding a test for it.', 'Edit login.test.ts', 'Run the login tests', 'All 24 tests pass now.', 'Read reset.ts', 'Edit reset.test.ts'];
-const feed = $('#feed'), step = (n) => { const li = document.createElement('li'); li.textContent = steps[n % steps.length]; feed.append(li); while (feed.children.length > 4) feed.firstChild.remove(); };
-let n = 0, near = false;
-while (n < 4) step(n++);
-new IntersectionObserver(([e]) => { near = e.isIntersecting; }).observe(feed);
-if (!matchMedia('(prefers-reduced-motion:reduce)').matches) setInterval(() => { if (near && !document.hidden) step(n++); }, 2200);
-
-const become = (box, s, label, line) => { box.dataset.s = s; box.querySelector('.who span').textContent = label; box.querySelector('.q').textContent = line; };
-// Steer: one answer and the agent goes on
-$('#ask').onclick = ({ target }) => { const a = target.dataset.a, box = $('#ask'); if (!a) return; become(box, 'on', 'Working', `Setting up the tests with ${a}`); box.querySelectorAll('button').forEach((b) => { b.disabled = true; }); };
-// Stop: the lamp goes out, and so does the sun
-$('#end button').onclick = ({ target }) => {
-  const box = $('#end'), stop = box.dataset.s === 'on';
-  become(box, stop ? 'gone' : 'on', stop ? 'Stopped' : 'Working', stop ? 'Ended before the package was published' : 'Publishing the package');
-  target.textContent = stop ? 'Start the sample again' : 'Stop deploy-1'; $('#halt').classList.toggle('out', stop);
-};
+window.heroScene = scene;
 }

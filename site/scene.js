@@ -160,7 +160,7 @@ window.Scene = (canvas, { onReach }) => {
   const F = 2, EYE = 1.7, OZ = 12;
   // Where the three agents stand, wide and narrow
   const spots = { wide: [[-4.1, 9.1], [-1.15, 7.8], [2.45, 8.6]], tall: [[-2.25, 8], [0, 6.9], [2.25, 8]] };
-  let view, folk, size = [0, 0], level = 1, slow = 0, last = 0, start, waveAt = 0, reached = [], lights = [1, 1, 1], shown = true, mouse = 0, aim = 0, dirty = true;
+  let view, folk, size = [0, 0], level = 1, slow = 0, last = 0, start, waveAt = 0, reached = [], lights = [1, 1, 1], shown = true, mouse = 0, aim = 0, dirty = true, away = false;
 
   const layout = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight, tall = w / h < 1;
@@ -168,7 +168,7 @@ window.Scene = (canvas, { onReach }) => {
     folk = tall ? spots.tall : spots.wide;
     return folk.map(([x, z]) => ({ x: w / 2 + (F * x / z / view[2] + view[0]) * h / 2, y: h / 2 - (F * -EYE / z / view[2] + view[1]) * h / 2, scale: h / 900 * 8 / z / view[2] }));
   };
-  if (!gl) return { layout, send() { [0, 1, 2].forEach((i) => onReach(i)); }, light() {} };
+  if (!gl) return { layout, show() {}, send() { [0, 1, 2].forEach((i) => onReach(i)); }, light() {} };
 
   const program = (source) => {
     const p = gl.createProgram();
@@ -203,7 +203,7 @@ window.Scene = (canvas, { onReach }) => {
   };
   const draw = (now) => {
     requestAnimationFrame(draw);
-    if (!shown || document.hidden) { last = 0; return; }
+    if (!shown || away || document.hidden) { last = 0; return; }
     if (calm && !dirty && !waveAt) return;
     if (dirty) bake();
     start ??= now;
@@ -229,6 +229,6 @@ window.Scene = (canvas, { onReach }) => {
   addEventListener('pointermove', (e) => { aim = e.clientX / innerWidth * 2 - 1; }, { passive: true });
   canvas.addEventListener('webglcontextlost', () => canvas.classList.add('lost'));
   requestAnimationFrame(draw);
-  return { layout, send() { waveAt = performance.now(); reached = []; }, light(i, on) { lights[i] = on; if (calm) dirty = true; } };
+  return { layout, show(on) { away = !on; }, send() { waveAt = performance.now(); reached = []; }, light(i, on) { lights[i] = on; if (calm) dirty = true; } };
 };
 }

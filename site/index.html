@@ -5,7 +5,8 @@
 <header class="top"><div class="in"><a class="brand" href="index.html"><img src="logo.svg" alt="" width="48" height="48">Ayno</a>
 <nav aria-label="Main"><a class="opt" href="#how">How it works</a><a class="opt" href="#status">Status</a><a href="docs.html">Docs</a><a href="https://github.com/Youssef-joe/Ayno">GitHub</a></nav></div></header>
 <main>
-<section class="desert" aria-labelledby="title">
+<section class="journey" aria-labelledby="title"><div class="stage desert">
+<canvas id="film" aria-hidden="true"></canvas>
 <canvas id="scene" role="img" aria-label="A huge glass letter ayn stands in a desert at sunset. Three robed figures with lamps stand before it."></canvas>
 <div id="folk"></div>
 <div class="words"><h1 id="title">Watch every agent. Stop any of them.</h1><span lang="ar" dir="rtl">عينٌ على كلِّ وكيل</span>
@@ -13,24 +14,29 @@
 <div class="row"><a class="btn" href="#start">Run it yourself</a><a class="btn alt" href="docs.html">Read the docs</a></div></div>
 <div class="speak" role="group" aria-label="Try a command on the three agents"><p>Try it on these three pretend agents.</p><button class="btn alt" data-do="pause">Pause all</button><button class="btn alt" data-do="resume">Resume</button><button class="btn alt" data-do="stop">Stop</button></div>
 <div id="news" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
-</section>
 
-<section class="reveal"><div class="in"><h2>Everyone sees the same board</h2><p class="lead">Each agent is a card, in the column of what it is really doing. A card moves only when the agent has changed, never just because someone pressed a button.</p></div>
-<figure class="glass shot"><img src="board.png" width="1440" height="900" loading="lazy" alt="The Ayno board: agents in columns named Ready, Working, Needs an answer, Paused and Ended. One agent asks for permission to publish a package."><figcaption>The real board, with sample agents.</figcaption></figure></section>
+<a class="follow" href="#job">Scroll to follow them<i aria-hidden="true"></i></a>
 
-<section class="scene" id="watch"><div class="frame"><img class="film" src="film/watch.jpg" width="1920" height="1080" loading="lazy" alt="">
-<div class="act"><h2>Watch</h2><p>Every step, message and question, as it happens, from all your agents at once.</p>
-<div class="glass demo"><p class="who"><i></i><b>build-1</b><span>Working</span></p><ol id="feed"></ol><small>Sample steps</small></div></div></div></section>
+<div class="beat mid" id="job" data-in=".095" data-out=".205"><h2>Three agents set off with one job</h2><p>Build a login page, test it and publish it. You don't walk with them. You watch.</p></div>
 
-<section class="scene right" id="steer"><div class="frame"><img class="film" src="film/steer.jpg" width="1920" height="1080" loading="lazy" alt="">
-<div class="act"><h2>Steer</h2><p>Send a message in the middle of a job, answer a question, or hand over a new task or role.</p>
-<div class="glass demo" id="ask" data-s="asking"><p class="who"><i></i><b>test-1</b><span>Needs an answer</span></p><p class="q">Which database should the tests use?</p><div class="row"><button class="btn alt" data-a="Postgres">Postgres</button><button class="btn alt" data-a="SQLite">SQLite</button></div><small>A sample question. Pick one.</small></div></div></div></section>
+<div class="beat low" data-in=".235" data-out=".415"><h2>You see every step</h2><p>Not a report at the end. Each step shows up as it happens, for everyone who is watching.</p></div>
+<div id="chips" data-in=".255" data-out=".415"></div>
 
-<section class="scene" id="halt"><div class="frame"><img class="film" src="film/stop.jpg" width="1920" height="1080" loading="lazy" alt=""><div class="dark"></div>
-<div class="act"><h2>Stop</h2><p>Hold an agent at its next safe point, or end it. Stop goes ahead of everything else.</p>
-<div class="glass demo" id="end" data-s="on"><p class="who"><i></i><b>deploy-1</b><span>Working</span></p><p class="q">Publishing the package</p><div class="row"><button class="btn stop">Stop deploy-1</button></div><small>A sample agent. Nothing is published.</small></div></div></div></section>
+<div class="beat card" id="fork" data-in=".45" data-out=".565"><h2>The road splits</h2><div class="glass ask"><p class="who"><i></i><b>build-1</b><span>Needs an answer</span></p><p class="q">Which database should the tests use?</p><div class="row"><button class="btn alt" data-a="Postgres">Postgres</button><button class="btn alt" data-a="SQLite">SQLite</button></div></div></div>
 
-<section class="wide" id="how"><img class="film" src="film/dawn.jpg" width="1920" height="1080" loading="lazy" alt=""><div class="in"><h2>Your agents stay on your computer</h2><p class="lead">Ayno never runs commands on your machine. It passes messages to the agents you started, and they keep their own permission rules.</p>
+<div class="beat card west" id="storm" data-in=".615" data-out=".745"><h2>Then it gets dangerous</h2><div class="glass ask"><p class="who"><i></i><b>deploy-1</b><span>Needs an answer</span></p><p class="q">Wants to publish the package. That can't be undone.</p><div class="row"><button class="btn alt" data-a="allow">Allow once</button><button class="btn alt" data-a="refuse">Refuse</button><button class="btn stop" data-a="stop">Stop deploy-1</button></div></div></div>
+
+<div class="beat top-left" data-in=".80" data-out=".885"><h2>By morning they arrive</h2><p>And nothing that happened on the way is lost.</p></div>
+
+<div class="beat end" data-in=".925" data-out="2"><div class="glass"><h2>What happened on the way</h2><ol id="story"></ol><small>A sample story. Its agents are pretend, but this is what Ayno keeps.</small></div></div>
+
+<div class="trail" aria-hidden="true"><i></i></div>
+</div></section>
+
+<section class="reveal" id="board"><div class="in"><h2>This is the real board</h2><p class="lead">Each agent is a card, in the column of what it is really doing. A card moves only when the agent has changed, never just because someone pressed a button.</p></div>
+<figure class="glass shot"><img src="board.png" width="1440" height="900" loading="lazy" alt="The Ayno board: agents in columns named Ready, Working, Needs an answer, Paused and Ended. One agent asks for permission to publish a package."><figcaption>Sample agents on the real board.</figcaption></figure></section>
+
+<section class="band glazed tiles" id="how"><div class="in"><h2>Your agents stay on your computer</h2><p class="lead">Ayno never runs commands on your machine. It passes messages to the agents you started, and they keep their own permission rules.</p>
 <ol class="flow"><li class="glass"><h3>The connector</h3><p>Runs beside your Claude Code agents. It only connects outwards and opens no port. Known kinds of secrets are removed before anything is sent.</p></li><li class="glass"><h3>The server</h3><p>Keeps every step in order, in your own Postgres. It checks who may watch and who may command.</p></li><li class="glass"><h3>The board</h3><p>Shows the same live history to everyone. Someone who joins late sees it from the start.</p></li></ol></div></section>
 
 <section class="band" id="start"><div class="in start"><div><h2>Put your first agent on the board</h2><p class="lead">You need Elixir, Postgres, Redis, Node and Claude Code. The server comes with a demo app, so you can start right away.</p><div class="row"><a class="btn" href="https://github.com/Youssef-joe/Ayno/blob/main/docs/board.md">Open the board</a><a class="btn alt" href="https://github.com/Youssef-joe/Ayno/blob/main/connectors/claude-code/README.md">Connect an agent</a></div></div>
@@ -52,5 +58,6 @@ AYNO_CONNECTOR_KEY=... node run.js agents.json</pre></div></section>
 <div class="two"><div class="glass"><h3>In the code today</h3><ul><li>The live board and the Claude Code connector</li><li>Viewer, operator and owner roles</li><li>History and commands that survive a crash</li><li><a href="docs.html">Realtime channels</a> for your own apps, over HTTP and WebSocket</li></ul></div>
 <div class="glass"><h3>Still missing</h3><ul><li>Connectors for agents other than Claude Code</li><li>Running on more than one server</li><li>Rate limiting</li><li>Managing people and keys on the board</li></ul></div></div></div></section>
 </main>
-<footer class="wide last"><img class="film" src="film/end.jpg" width="1920" height="1080" loading="lazy" alt=""><div class="in"><h2>Keep an eye on them</h2><div class="row"><a class="btn" href="#start">Run it yourself</a><a class="btn alt" href="https://github.com/Youssef-joe/Ayno/issues">Report a problem</a></div></div></footer>
-<script src="scene.js"></script><script src="desert.js"></script></body></html>
+<footer class="wide last"><img class="film" src="film/city.webp" width="1920" height="1080" loading="lazy" alt=""><div class="in"><h2>Keep an eye on them</h2><div class="row"><a class="btn" href="#start">Run it yourself</a><a class="btn alt" href="https://github.com/Youssef-joe/Ayno/issues">Report a problem</a></div></div></footer>
+<noscript><style>.journey{height:auto}.beat,.trail,.follow,#chips{display:none}</style></noscript>
+<script src="scene.js"></script><script src="desert.js"></script><script src="journey.js"></script><script src="film.js"></script></body></html>
