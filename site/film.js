@@ -5,21 +5,53 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, clamp = (x) 
 const names = ['review-1', 'build-1', 'deploy-1'], beats = [...document.querySelectorAll('[data-in]')].map((el) => ({ el, from: +el.dataset.in, to: +el.dataset.out }));
 const hero = [$('#scene'), $('#folk'), $('.words'), $('.speak'), $('.follow')];
 const answers = { fork: null, storm: null };
-let tall, images, p = -1, aim = 0, width, height;
+let tall, film, fresh, p = -1, aim = 0, width, height;
 
-// First every 32nd frame, then the ones between, so a slow line gets a rough film early instead of a smooth one late
-const load = () => {
-  const set = tall ? 'tall' : 'wide', mine = images = new Array(FRAMES), order = [];
-  for (let step = 32; step; step >>= 1) for (let n = 0; n < FRAMES; n += step) if (!order.includes(n)) order.push(n);
-  const next = () => {
-    const n = order.shift(); if (n === undefined || images !== mine) return;
-    const image = new Image();
-    image.onload = () => { mine[n] = image; if (Math.abs(n - aim * (FRAMES - 1)) < 33) p = -1; next(); }; image.onerror = next;
-    image.src = `film/${set}/${String(n).padStart(3, '0')}.webp`;
-  };
-  for (let n = 0; n < 6; n++) next();
+// The film is one file: every 32nd frame first, then the ones between, so a slow line gets a rough film early instead of a smooth one late.
+// Each frame in it: number (2 bytes), length (4 bytes), picture. tools/film/pack.mjs writes it
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+const avif = createImageBitmap(new Blob([Uint8Array.from(atob('AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAdAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAAAQAAAAEAAAABBwaXhpAAAAAAMKCgoAAAAMYXYxQ4EATAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAlbWRhdAoKAgAABUz/xq+UBDIPEADTgNtmmhAAEACkfmmQ'), (c) => c.charCodeAt(0))], { type: 'image/avif' })).then((b) => { b.close(); return true; }, () => false);
+const load = async () => {
+  const mine = film = { blobs: new Array(FRAMES), ready: new Map(), busy: new Set() }, type = await avif ? 'avif' : 'webp', url = `film/${tall ? 'tall' : 'wide'}.${type}.bin`;
+  // On a very slow line, or when the visitor asks to save data, every other frame is enough
+  const line = navigator.connection, enough = line?.saveData || /2g/.test(line?.effectiveType) ? FRAMES / 2 : FRAMES;
+  let rest = new Uint8Array(0), got = 0, frames = 0;
+  for (let tries = 0; tries < 6 && film === mine; tries++) {
+    const stop = new AbortController();
+    try {
+      // A dropped connection carries on where it stopped
+      const answer = await fetch(url, { headers: got ? { Range: `bytes=${got}-` } : {}, priority: 'low', signal: stop.signal });
+      if (answer.status === 416) return; if (!answer.ok) throw new Error(answer.status);
+      let skip = answer.status === 206 ? 0 : got; const reader = answer.body.getReader();
+      for (;;) {
+        let { done, value } = await reader.read(); if (done) return; if (film !== mine) return stop.abort();
+        if (skip) { const cut = Math.min(skip, value.length); skip -= cut; value = value.subarray(cut); }
+        got += value.length; tries = 0;
+        const all = new Uint8Array(rest.length + value.length); all.set(rest); all.set(value, rest.length); let at = 0;
+        for (const view = new DataView(all.buffer); all.length - at >= 6;) {
+          const n = view.getUint16(at), size = view.getUint32(at + 2); if (all.length - at - 6 < size) break;
+          mine.blobs[n] = new Blob([all.subarray(at + 6, at + 6 + size)], { type: `image/${type}` }); at += 6 + size; frames++;
+          if (Math.abs(n - aim * (FRAMES - 1)) < 33) want();
+        }
+        rest = all.slice(at); if (frames >= enough) return stop.abort();
+      }
+    } catch { await pause(600 * (tries + 1)); }
+  }
 };
-const near = (n, way) => { for (let i = n; i >= 0 && i < FRAMES; i += way) if (images[i]) return i; return -1; };
+// Only the pictures around the current one are kept unpacked, and a few far apart for quick jumps. Unpacking happens off the main thread
+const want = () => {
+  const mine = film, to = Math.round(aim * (FRAMES - 1)), here = p < 0 ? to : Math.round(p * (FRAMES - 1)), way = to < here ? -1 : 1, list = [], keep = (n) => n % 32 === 0 || Math.min(Math.abs(n - here), Math.abs(n - to)) <= 12;
+  for (const [n, picture] of mine.ready) if (!keep(n)) { picture.close(); mine.ready.delete(n); }
+  for (let d = 0; d <= 8; d++) list.push(here + d * way, to + d, to - d);
+  for (let n = 0; n < FRAMES; n += 32) list.push(n);
+  for (const n of [nearest(mine.blobs, here), nearest(mine.blobs, to), ...list]) {
+    if (mine.busy.size >= 4) return; if (!mine.blobs[n] || mine.ready.has(n) || mine.busy.has(n)) continue;
+    mine.busy.add(n);
+    createImageBitmap(mine.blobs[n]).then((picture) => { if (film !== mine) return picture.close(); mine.ready.set(n, picture); fresh = true; }, () => { mine.blobs[n] = undefined; }).then(() => { mine.busy.delete(n); if (film === mine) want(); });
+  }
+};
+const nearest = (list, n) => { for (let d = 0; d < FRAMES; d++) { if (list[n - d]) return n - d; if (list[n + d]) return n + d; } return -1; };
+const near = (n, way) => { for (let i = n; i >= 0 && i < FRAMES; i += way) if (film.ready.has(i)) return i; return -1; };
 
 // An agent's lamp: working, waiting for an answer, or out
 const lampOf = (i, at) => i === 1 && !answers.fork && at > .44 && at < .6 ? 'ask' : i === 2 && !answers.storm && at > .6 && at < .78 ? 'ask' : i === 2 && answers.storm === 'stop' && at > .6 ? 'out' : 'on';
@@ -29,13 +61,14 @@ names.forEach((name) => { const chip = document.createElement('div'), text = doc
 const STEPS = [['Read login.ts', 'The form accepts an empty password', 'Read reset.ts'], ['Edit login.test.ts', 'Run the login tests', 'All 24 tests pass'], ['Read package.json', 'Check the version number', 'Wait for the tests']];
 
 const draw = (at) => {
-  const s = journey.at(at, tall), exact = at * (FRAMES - 1), a = near(Math.floor(exact), -1), b = near(Math.ceil(exact), 1), one = a < 0 ? b : a;
+  const s = journey.at(at, tall), exact = at * (FRAMES - 1), a = near(Math.floor(exact), -1), b = near(Math.ceil(exact), 1);
+  // Blend two neighbours; if they are far apart, as on a slow line, show the closer one
+  const close = b - a <= 8, one = a < 0 ? b : b < 0 || close || exact - a < b - exact ? a : b;
   if (one < 0) return;
-  const w = images[one].naturalWidth, h = images[one].naturalHeight, scale = Math.max(width / w, height / h), x = (width - w * scale) / 2, y = (height - h * scale) / 2;
-  const paint = (n, alpha) => { ctx.globalAlpha = alpha; ctx.drawImage(images[n], x, y, w * scale, h * scale); };
+  const { width: w, height: h } = film.ready.get(one), scale = Math.max(width / w, height / h), x = (width - w * scale) / 2, y = (height - h * scale) / 2;
+  const paint = (n, alpha) => { ctx.globalAlpha = alpha; ctx.drawImage(film.ready.get(n), x, y, w * scale, h * scale); };
   ctx.globalCompositeOperation = 'source-over'; paint(one, 1);
-  if (b > one && !calm) paint(b, clamp((exact - one) / (b - one)));
-  for (const n of [Math.round(exact) + 2, Math.round(exact) + 4, Math.round(exact) - 2]) images[n]?.decode?.().catch(() => {});
+  if (b > one && close && !calm) paint(b, clamp((exact - one) / (b - one)));
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1;
   s.folk.forEach(([fx, fz], i) => {
     const q = journey.project(s, [fx - .52, 1.02, fz + .26]), lamp = lampOf(i, at);
@@ -71,8 +104,8 @@ const frame = () => {
   // With reduced motion the film is a set of stills, one for each part of the story
   const still = [0, .15, .33, .5, .68, .84, .96].reduce((a, b) => Math.abs(b - aim) < Math.abs(a - aim) ? b : a);
   const to = calm ? (aim < .03 ? 0 : still || .15) : p < 0 ? aim : Math.abs(aim - p) < .00005 ? aim : p + (aim - p) * .16;
-  if (to === p) return;
-  p = to; overlay(calm ? aim : p); draw(p);
+  if (to === p && !fresh) return;
+  fresh = false; p = to; want(); overlay(calm ? aim : p); draw(p);
 };
 
 // Your answers change what they do, and end up in the story at the gate
