@@ -2,7 +2,7 @@
 
 A self-hosted, multi-tenant realtime server built with Elixir and Phoenix. Your backend publishes over HTTP; browsers and services receive over WebSocket. The code still uses its earlier name, Polyglot.
 
-The landing page and full documentation are in [`site/`](site/). Open `site/index.html` in a browser; there is no build step.
+**[See the site](https://youssef-joe.github.io/Ayno/)** and the [documentation](https://youssef-joe.github.io/Ayno/docs.html). Both live in [`site/`](site/), with no build step; merging to `main` publishes them.
 
 In progress: a live control layer for AI agents. The server, a [Claude Code connector](connectors/claude-code/README.md) and a [board](docs/board.md) work together, but it is young. The [protocol draft](docs/protocol.md) describes how it fits together.
 
