@@ -16,7 +16,7 @@ export async function startChrome() {
     chrome.stderr.on('data', (d) => { const found = (text += d).match(/ws:\/\/([^/]+)\//); if (found) resolve(found[1]); });
     chrome.once('exit', () => reject(new Error(`Chrome did not start: ${text}`)));
   });
-  return { open: (url, size) => openTab(address, url, size), close: () => chrome.kill('SIGKILL') };
+  return { open: (url, size) => openTab(address, url, size), close: () => { chrome.kill('SIGKILL'); chrome.stderr.destroy(); } }; // its helpers can keep the pipe open
 }
 
 async function openTab(address, url, { width = 1440, height = 900 } = {}) {

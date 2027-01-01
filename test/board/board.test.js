@@ -53,7 +53,7 @@ test('agents show up in the right column, and people see each other', async () =
 test('a message shows who sent it, for everyone, until it is read', async () => {
   await tell(sara, 'Mona', 'Check the reset form too');
   await omar.until('the slip', `${card('Mona')}.querySelector('.slips').innerText.includes('Check the reset form too') && ${card('Mona')}.querySelector('.slips').innerText.includes('sara: read')`);
-  assert.equal(await sara.run(`${card('Mona')}.querySelector('textarea').value`), '');
+  await sara.until('the box to clear', `${card('Mona')}.querySelector('textarea').value === ''`);
   if (SHOTS) await sara.shot(join(SHOTS, 'board.png'));
 });
 
@@ -117,6 +117,23 @@ test('several agents at once', async () => {
   await sara.run("[...document.querySelectorAll('#picked-actions button')].find((b) => b.textContent === 'Pause').click()");
   await Promise.all([inBoth('Mona', 'paused'), inBoth('Omar B', 'paused')]);
   await button(sara, 'picked-none');
+});
+
+test('a new role and a new task, confirmed in a tab that is already in the background', async () => {
+  await omar.call('Page.bringToFront');
+  const dialog = async (label, field, text) => {
+    await press(sara, 'Lina', 'What Lina can do');
+    await sara.run(`[...document.querySelectorAll('#menu button')].find((b) => b.textContent === '${label}').click()`);
+    await sara.run(`document.querySelector('#dialog [name=${field}]').focus()`);
+    await sara.type(text);
+    await button(sara, 'dialog-yes');
+  };
+  await dialog('Change role', 'role', 'editor');
+  await omar.until('the new role', `${card('Lina')}.querySelector('small').textContent === 'editor'`);
+  await isIn(omar, 'Lina', 'ready'); // taking note of a role is not work
+  await dialog('New task', 'task', 'Write the notes.');
+  await isIn(omar, 'Lina', 'working');
+  await sara.call('Page.bringToFront');
 });
 
 test('a viewer sees everything and has no controls', async () => {
