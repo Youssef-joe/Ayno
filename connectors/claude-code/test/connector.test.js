@@ -184,6 +184,14 @@ test('events keep their order when there are too many for the server', async () 
   assert.deepEqual(link.events.filter((e) => e.type === 'message').map((e) => +e.data.text), [...Array(120).keys()]);
 });
 
+test('an agent added the moment the link comes up is announced, even with nothing to do', async () => {
+  const { link, connector } = setup();
+  link.emit('up', []);
+  connector.add({ name: 'docs-1', query: fakeClaude().query });
+  await tick(50);
+  assert.deepEqual(link.events.map((e) => e.type), ['registered']);
+});
+
 test('an event never overtakes an earlier one of the same agent', async (t) => {
   const { link, runs, journal, add } = setup();
   add();
