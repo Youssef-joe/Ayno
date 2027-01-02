@@ -2,8 +2,8 @@ FROM elixir:1.17-slim AS builder
 WORKDIR /app
 ENV MIX_ENV=prod
 
-# Some dependencies compile C code
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential && rm -rf /var/lib/apt/lists/*
+# A compiler for the dependencies written in C, and certificates to download them
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates && rm -rf /var/lib/apt/lists/*
 
 COPY mix.exs mix.lock ./
 RUN mix local.hex --force && mix local.rebar --force && mix deps.get --only prod && mix deps.compile
