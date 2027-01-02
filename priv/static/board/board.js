@@ -1,6 +1,6 @@
 // Draws the board. Text from agents and people only ever goes in as text, never as HTML.
 import { Desert } from './desert.js';
-import { Link, endOf, newId } from './link.js';
+import { Link, endOf, guestOf, newId } from './link.js';
 import { COLUMNS, Session, actionsFor, answerFor, columnOf, commandText, drop, entryText, isOpen, stateText } from './state.js';
 
 const $ = (id) => document.getElementById(id);
@@ -438,7 +438,7 @@ for (const id of ['log', 'commands']) {
   $(`tab-${id}`).onclick = () => { tab = id; shown = SHOWN_ENTRIES; draw(); };
   $(`tab-${id}`).onkeydown = (e) => { if (/^Arrow(Left|Right)$/.test(e.key)) { const other = $(`tab-${id === 'log' ? 'commands' : 'log'}`); other.click(); other.focus(); } };
 }
-document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || $('dialog').open) return; if (open) closePanel(); else if (view === 'desert' && chosen) choose(null); });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || $('dialog').open || $('sharing').open) return; if (open) closePanel(); else if (view === 'desert' && chosen) choose(null); });
 
 // The whole page
 
@@ -464,10 +464,11 @@ draw.now = () => {
 };
 
 function drawPeople() {
-  const key = session.people.join('\n');
+  const key = [...session.people, session.guests].join('\n');
   if ($('people').dataset.key === key) return;
   $('people').dataset.key = key;
-  $('people').replaceChildren(...session.people.map((id) => el('li', { className: 'who', title: id }, face(id), el('span', { textContent: id === session.you.id ? `${id} (you)` : id }))));
+  $('people').replaceChildren(...session.people.map((id) => el('li', { className: 'who', title: id }, face(id), el('span', { textContent: id === session.you.id ? `${id} (you)` : id }))),
+    ...(session.guests ? [el('li', { className: 'guests', textContent: `+ ${session.guests} by link`, title: 'Watching with a watch-only link' })] : []));
 }
 
 function drawEmpty(any) {
@@ -475,7 +476,8 @@ function drawEmpty(any) {
   if (any) return;
   setText($('empty-title'), 'No agents here yet');
   setText($('empty-text'), 'Start a connector where your agents should work. Put this in agents.json, then run it with a connector key. They show up here by themselves.');
-  $('empty-code').hidden = false;
+  if (session.you.guest) setText($('empty-text'), 'They show up here by themselves.');
+  $('empty-code').hidden = !!session.you.guest;
   setText($('empty-code'), JSON.stringify({ url: location.origin, app: me.app, session: sessionId, agents: [{ name: 'review-1', role: 'reviewer', task: 'Review the login page.', cwd: '/path/to/its/own/folder' }] }, null, 2));
   $('empty-action').hidden = true;
 }
@@ -489,18 +491,19 @@ function keep(token) { me.token = token; sessionStorage.setItem('ayno', JSON.str
 async function http(method, path, body) {
   try {
     const response = await fetch(`/apps/${encodeURIComponent(me.app)}/agents${path}`, { method, headers: { authorization: `Bearer ${me.token}`, 'content-type': 'application/json' }, ...(body && { body: JSON.stringify(body) }) });
-    if (response.ok) return { ok: await response.json() };
+    if (response.ok) return { ok: response.status === 204 ? true : await response.json() };
     return { error: { 401: 'token', 403: 'not_allowed' }[response.status] ?? 'unavailable' };
   } catch { return { error: 'unavailable' }; }
 }
 
 function signOut(title = 'Open your board', text = 'Use the link someone sent you, or paste your app and token here.') {
   link?.close();
+  $('sign-in').hidden = !!me && !!guestOf(me.token); // a guest has nothing to fill in
   link = null; me = null; ready = false; open = chosen = null;
   sessionStorage.removeItem('ayno');
   desert.run(false);
-  for (const id of ['board', 'world', 'view', 'empty', 'picker', 'new-session', 'sign-out', 'panel', 'picked']) $(id).hidden = true;
-  if ($('dialog').open) $('dialog').close();
+  for (const id of ['board', 'world', 'view', 'empty', 'picker', 'new-session', 'share', 'sign-out', 'panel', 'picked']) $(id).hidden = true;
+  for (const id of ['dialog', 'sharing']) if ($(id).open) $(id).close();
   $('people').replaceChildren(); delete $('people').dataset.key;
   status('');
   setText($('door-title'), title); setText($('door-text'), text);
@@ -509,7 +512,9 @@ function signOut(title = 'Open your board', text = 'Use the link someone sent yo
 
 async function enter(wanted) {
   $('door').hidden = true;
-  $('sign-out').hidden = false;
+  const only = guestOf(me.token);
+  $('sign-out').hidden = !!only;
+  if (only) { $('picker').hidden = true; return join(only); }
   status('Connecting');
   const { ok, error } = await http('GET', '/sessions');
   if (!me) return;
@@ -546,18 +551,65 @@ function join(id) {
     handlers: {
       page: (page) => mine.page(page),
       entry: (entry) => { const fits = mine.entry(entry); if (ready) draw(); return fits; },
-      people: (people) => { mine.people = people; draw(); },
-      up: () => { ready = true; $('new-session').hidden = !mine.canCommand; status(mine.canCommand ? '' : 'You can watch, not command'); draw(); },
+      people: (people, guests) => { mine.people = people; mine.guests = guests; draw(); },
+      up: () => {
+        ready = true;
+        $('new-session').hidden = !mine.canCommand;
+        $('share').hidden = mine.you.role !== 'owner';
+        status(mine.canCommand ? '' : mine.you.guest ? `Watching until ${until(mine.you.until)}` : 'You can watch, not command');
+        draw();
+      },
+      full: () => status('Too many people are watching, trying again', true),
       down: () => status('Connection lost, trying again. The agents carry on.', true),
       token: keep,
       ended: (code) => {
-        if (code === 'token_expired') signOut('That sign-in has ended', 'Ask for a new link.');
+        if (guestOf(me.token)) signOut('This link no longer works', GUEST_END);
+        else if (code === 'token_expired') signOut('That sign-in has ended', 'Ask for a new link.');
         else if (code === 'not_allowed') signOut('You no longer have a role here', 'Ask an owner of this workspace to add you.');
         else enter(); // the session was deleted
       },
     },
   });
 }
+
+// Watch-only links
+
+const GUEST_END = 'It has ended or was turned off. Ask the person who sent it for a new one.';
+const until = (at) => new Date(at).toLocaleString([], { ...(new Date(at).toDateString() !== new Date().toDateString() && { weekday: 'short', day: 'numeric', month: 'short' }), hour: '2-digit', minute: '2-digit' });
+
+const note = (text) => setText($('sharing-note'), text); // the page's own messages are behind the dialog
+
+async function listLinks() {
+  const { ok } = await http('GET', `/sessions/${sessionId}/watch-links`);
+  $('sharing-old').hidden = !ok?.links.length;
+  $('sharing-list').replaceChildren(...(ok?.links ?? []).map(({ id, expires_at }) => {
+    const off = el('button', { type: 'button', className: 'alt', textContent: 'Turn off', ariaLabel: `Turn off the link that works until ${until(expires_at)}` });
+    off.onclick = async () => { off.disabled = true; const { error } = await http('DELETE', `/watch-links/${id}`); note(error ? "Couldn't turn it off. The link still works" : 'Turned off'); listLinks(); };
+    return el('li', {}, `Until ${until(expires_at)}`, off);
+  }));
+}
+$('share').onclick = () => {
+  note('');
+  $('sharing-new').hidden = true;
+  $('sharing-local').hidden = !/^(localhost|127\.|\[::1\])/.test(location.hostname);
+  $('sharing').showModal();
+  listLinks();
+};
+$('sharing-make').onsubmit = async (e) => {
+  e.preventDefault();
+  const { ok } = await http('POST', `/sessions/${sessionId}/watch-links`, { expires_in: +$('sharing-time').value });
+  if (!ok) return note("Couldn't make a link");
+  note('');
+  $('sharing-link').value = `${location.origin}/board#${new URLSearchParams({ app: me.app, token: ok.token, view: 'desert' })}`;
+  $('sharing-new').hidden = false;
+  $('sharing-link').select();
+  listLinks();
+};
+$('sharing-copy').onclick = async () => {
+  $('sharing-link').select();
+  try { await navigator.clipboard.writeText($('sharing-link').value); note('Copied'); } catch { note('Press Ctrl+C or ⌘C to copy'); } // browsers only allow it over https
+};
+$('sharing-close').onclick = () => $('sharing').close();
 
 async function newSession() {
   const got = await ask({ title: 'New session', fields: [{ id: 'name', label: 'Name', max: 64 }], yes: 'Create' });
@@ -578,7 +630,7 @@ function begin() {
   if (given.get('token')) { me = { app: given.get('app') ?? '' }; keep(given.get('token')); }
   show(given.get('view') ?? localStorage.getItem('ayno-view'));
   if (!me) return signOut();
-  if (endOf(me.token) <= Date.now()) return signOut('That sign-in has ended', 'Ask for a new link. Each one works for an hour until you open it.');
+  if (endOf(me.token) <= Date.now()) return guestOf(me.token) ? signOut('This link no longer works', GUEST_END) : signOut('That sign-in has ended', 'Ask for a new link. Each one works for an hour until you open it.');
   enter(given.get('session') ?? sessionStorage.getItem('ayno-session'));
 }
 addEventListener('hashchange', () => { if (location.hash.includes('token=')) { link?.close(); begin(); } });

@@ -42,10 +42,10 @@ Everything goes over the WebSocket at `/agents`, opened with `app_id` and `token
 { "v": 1, "after": 0 }
 ```
 
-`after` is the last log number the client has; `0` means none. The server replies with `head`, the newest number, the agents as they are at `head`, who is watching, `you` (your own id and role), and up to 500 log entries. If `more` is true, the client sends `catch_up` with its new `after` until it is false.
+`after` is the last log number the client has; `0` means none. The server replies with `head`, the newest number, the agents as they are at `head`, who is watching, `you` (your own id and role), how many `guests` came by link, and up to 500 log entries. If `more` is true, the client sends `catch_up` with its new `after` until it is false.
 
 ```json
-{ "v": 1, "head": 1042, "agents": [], "people": ["lead"], "you": { "id": "lead", "role": "operator" }, "entries": [], "more": false }
+{ "v": 1, "head": 1042, "agents": [], "people": ["lead"], "guests": 0, "you": { "id": "lead", "role": "operator" }, "entries": [], "more": false }
 ```
 
 `catch_up` gets the same kind of reply. Its `agents` already include every change up to `head`, so entries up to `head` are history to show, not changes to apply.
@@ -78,7 +78,7 @@ Events and command changes share one log, so one number is enough to catch up.
 - The server **must** store an entry before it sends it to anyone.
 - Entries are never changed. A session's log is kept until an owner deletes the session.
 
-Live information is not in the log. It arrives as `people`, the list of who is watching, and `seen`, the agents that just gave a sign of life.
+Live information is not in the log. It arrives as `people`, the list of who is watching and the number of `guests`, and `seen`, the agents that just gave a sign of life.
 
 ## 4. Status
 
@@ -239,6 +239,7 @@ The first `answer` for a `request_id` wins. While it is on its way or applied, o
 - A person's role applies to the whole workspace.
 - The server **must** look up the role for every command, not trust the token. Removing someone works at once and closes their connections.
 - People and connectors use different kinds of token. Both last one hour. `renew` returns a new token and keeps the channel open for another hour. Otherwise the server sends `closing` and closes it.
+- An owner can make a link that lets anyone who has it watch one session, without a name or a role. It ends by itself after at most seven days, can be turned off at once, and can't be renewed. A guest's commands are refused and, unlike a person's, not logged.
 - An owner creates a named key for each connector. It can only be exchanged for connector tokens, and can be revoked.
 - Refused attempts to send a command are logged too.
 - Session events travel only through this protocol. The server **must** reject `session:` channels in the general publish API, so nobody can forge an event.
@@ -260,6 +261,7 @@ Starting values, to be adjusted after real use.
 | Events from one agent | 20 per second, bursts of 100 |
 | Commands from one person | 5 per second |
 | Live agents in one session | 200 |
+| Guests watching one session | 200 |
 
 A connector shortens long text and sets `truncated: true`. Over the rate, the server replies `slow_down` with `retry_after_ms`. A connector that falls behind may drop `step` events only, and reports how many in the next step's `skipped`.
 
@@ -275,7 +277,8 @@ Failed requests get `{ "error": "<code>", "message": "<text>" }`. Refused delive
 | `invalid` | Missing or wrong fields |
 | `too_large` | Over the size limit |
 | `slow_down` | Over the rate limit |
-| `too_many_agents` | The session is full |
+| `too_many_agents` | The session has as many agents as it can |
+| `full` | As many guests as it can take are watching |
 | `token_expired` | Connect again with a new token |
 | `unavailable` | The server can't do it right now. Safe to send again |
 | `id_reused` | This id was used with different content |

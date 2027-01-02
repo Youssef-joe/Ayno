@@ -17,6 +17,7 @@
   <div id="view" role="group" aria-label="View" hidden><button id="view-desert" type="button">Desert</button><button id="view-cards" type="button">Cards</button></div>
   <p id="line" role="status"></p>
   <ul id="people" aria-label="Watching now"></ul>
+  <button id="share" class="plain" hidden>Share</button>
   <button id="sign-out" class="plain" hidden>Sign out</button>
 </header>
 
@@ -68,6 +69,16 @@
   <h2 id="dialog-title"></h2><p id="dialog-text"></p><div id="dialog-fields"></div>
   <div class="row"><button id="dialog-no" type="button" class="plain">Cancel</button><button id="dialog-yes"></button></div>
 </form></dialog>
+<dialog id="sharing" aria-labelledby="sharing-title">
+  <h2 id="sharing-title">Share a watch-only link</h2>
+  <p>Anyone with the link can watch this session, without signing in. They see all of it, also what happened before: names, tasks, messages and questions. They can't send anything or open another session.</p>
+  <p id="sharing-local" hidden>This address only works on this computer. To let others watch, the server needs an address they can reach.</p>
+  <form id="sharing-make"><label>Works for <select id="sharing-time"><option value="3600">1 hour</option><option value="86400">1 day</option><option value="604800">7 days</option></select></label><button>Make a link</button></form>
+  <div id="sharing-new" hidden><label>Your link, shown only now <input id="sharing-link" readonly></label><button id="sharing-copy" type="button">Copy</button></div>
+  <div id="sharing-old" hidden><h3>Links that work now</h3><ul id="sharing-list"></ul></div>
+  <p id="sharing-note" role="status"></p>
+  <div class="row"><button id="sharing-close" type="button" class="plain">Close</button></div>
+</dialog>
 <div id="toast" role="alert"></div>
 <div id="news" class="hide" aria-live="polite"></div>
 </body>

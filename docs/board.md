@@ -12,11 +12,20 @@ mix ayno.invite lead operator
 
 This gives the user `lead` the role `operator` and prints a link. The link signs in whoever opens it, so send it privately. It works for an hour; once opened, the board renews the sign-in while the tab stays open.
 
-- `viewer` can watch. `operator` can also send commands and create sessions. `owner` can also manage people and connector keys, over [HTTP](agent-sessions.md#http).
+- `viewer` can watch. `operator` can also send commands and create sessions. `owner` can also share watch-only links, and manage people and connector keys over [HTTP](agent-sessions.md#http).
 - For another server or app, set `AYNO_URL`, `AYNO_APP` and `AYNO_API_KEY`.
 - Your own backend can make the same link: `/board#app=<app>&token=<user token>`, with an optional `&session=<id>`.
 - In development, only your own computer can connect, because the demo key is public. Set `APP_BIND=0.0.0.0` to let others in, with your own API key. In production, others can connect unless you set `APP_BIND`.
 - Set `APP_HOST` to the name people use to reach the server. Connections from pages on other hosts are refused.
+
+## Let others watch
+
+An owner can press **Share** to make a watch-only link that works for an hour, a day or a week. Anyone who has it can watch without signing in, until it ends or you turn it off in the same place. That closes it at once for everyone who came through it.
+
+- **Guests see the whole session**, also what happened before the link was made: people's names, tasks, messages and questions. Use a session of its own for anything you share widely.
+- They can't send commands or open other sessions. Others see how many guests there are.
+- Up to 200 guests can watch one session at a time. Your own people can always get in.
+- The link uses the address you opened the board with. From `localhost`, such as with `./ayno`, it only works on your own computer.
 
 An empty session shows the config for a [connector](../connectors/claude-code/README.md) to start agents with.
 
@@ -69,10 +78,10 @@ An agent that has ended takes no more commands. Start a new one instead. A card 
 
 ```bash
 node --test test/board/state.test.js test/board/ground.test.js   # the logic: free, needs nothing
-node --test test/board/board.test.js   # three browser tabs, a real server and fake agents
+node --test --test-concurrency=1 test/board/{board,share,start}.test.js   # browser tabs, a real server and fake agents
 ```
 
-The second needs Chrome, `npm ci --omit=optional` in `connectors/claude-code`, Elixir, Postgres and Redis, and `mix setup` done once. Set `SHOTS` to a folder to get screenshots.
+The others need Chrome, `npm ci --omit=optional` in `connectors/claude-code`, Elixir, Postgres and Redis, and `mix setup` done once. Set `SHOTS` to a folder to get screenshots.
 
 `node tools/film/board.mjs <folder>` renders the desert's two background pictures again. It needs Chrome, a graphics card and `cwebp`.
 

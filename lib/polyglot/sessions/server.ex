@@ -16,6 +16,8 @@ defmodule Polyglot.Sessions.Server do
   # {per second, burst}
   @event_rate {20, 100}
   @command_rate {5, 5}
+  # A link can spread. Without a limit, its guests could slow the session down for the people in it
+  @max_guests 200
 
   def start_link(session_id),
     do: GenServer.start_link(__MODULE__, session_id, name: via(session_id))
@@ -58,10 +60,14 @@ defmodule Polyglot.Sessions.Server do
   end
 
   @impl true
-  def handle_call({:watch, pid, person}, _from, state) do
-    state = put_in(state.watchers[Process.monitor(pid)], {pid, person})
-    broadcast(state, "people", %{people: people(state)})
-    {:reply, {:ok, self(), snapshot(state)}, state}
+  def handle_call({:watch, pid, who}, _from, state) do
+    if who == :guest and guests(state) >= @max_guests do
+      {:reply, {:error, "full"}, state}
+    else
+      state = put_in(state.watchers[Process.monitor(pid)], {pid, who})
+      broadcast(state, "people", watching(state))
+      {:reply, {:ok, self(), snapshot(state)}, state}
+    end
   end
 
   def handle_call(:snapshot, _from, state), do: {:reply, {:ok, snapshot(state)}, state}
@@ -202,7 +208,7 @@ defmodule Polyglot.Sessions.Server do
   def handle_info({:DOWN, ref, :process, _, _}, state) do
     if state.watchers[ref] do
       state = %{state | watchers: Map.delete(state.watchers, ref)}
-      broadcast(state, "people", %{people: people(state)})
+      broadcast(state, "people", watching(state))
       {:noreply, state}
     else
       {:noreply, check(%{state | connectors: Map.delete(state.connectors, ref)})}
@@ -684,10 +690,15 @@ defmodule Polyglot.Sessions.Server do
   defp person(user_id), do: %{kind: "person", id: user_id}
 
   defp snapshot(state),
-    do: %{head: state.head, agents: Map.values(state.agents), people: people(state)}
+    do: Map.merge(watching(state), %{head: state.head, agents: Map.values(state.agents)})
 
-  defp people(state),
-    do: state.watchers |> Map.values() |> Enum.map(fn {_, p} -> p end) |> Enum.uniq() |> Enum.sort()
+  # Guests have no name, so they are only counted
+  defp watching(state) do
+    people = for {_, who} <- Map.values(state.watchers), who != :guest, uniq: true, do: who
+    %{people: Enum.sort(people), guests: guests(state)}
+  end
+
+  defp guests(state), do: Enum.count(state.watchers, fn {_, {_, who}} -> who == :guest end)
 
   # Sent straight to the clients that joined, so nothing published elsewhere can pose as an entry
   defp broadcast(state, name, payload) do

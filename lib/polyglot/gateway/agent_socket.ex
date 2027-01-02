@@ -7,7 +7,7 @@ defmodule Polyglot.Gateway.AgentSocket do
   def connect(%{"app_id" => app_id, "token" => token}, socket, _info) do
     case Polyglot.Auth.verify_claims(token, app_id) do
       {:ok, claims} ->
-        kind = if claims["kind"] == "connector", do: :connector, else: :person
+        kind = %{nil => :person, "connector" => :connector, "guest" => :guest}[claims["kind"]]
         {:ok, assign(socket, app_id: app_id, who: {kind, claims["sub"]}, exp: claims["exp"])}
 
       _ ->

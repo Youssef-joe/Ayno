@@ -29,6 +29,26 @@ defmodule Polyglot.Gateway.AgentRouter do
     allow(conn, "owner", &Sessions.delete_session(&1, id))
   end
 
+  get "/sessions/:id/watch-links" do
+    allow(conn, "owner", fn app_id ->
+      with {:ok, links} <- Sessions.list_watch_links(app_id, id),
+           do: {200, %{links: Enum.map(links, &link/1)}}
+    end)
+  end
+
+  # The token is shown once, here. Whoever has it can watch this session
+  post "/sessions/:id/watch-links" do
+    allow(conn, "owner", fn app_id ->
+      with {:ok, link} <- Sessions.create_watch_link(app_id, id, conn.body_params["expires_in"]),
+           {:ok, token} <- Auth.generate_watch_token(link),
+           do: {201, Map.put(link(link), :token, token)}
+    end)
+  end
+
+  delete "/watch-links/:id" do
+    allow(conn, "owner", &Sessions.revoke_watch_link(&1, id))
+  end
+
   get "/members" do
     allow(conn, "owner", &{200, %{members: Sessions.list_members(&1)}})
   end
@@ -106,6 +126,7 @@ defmodule Polyglot.Gateway.AgentRouter do
   defp respond(conn, {:error, code}), do: json(conn, 400, %{error: code})
 
   defp session(s), do: %{id: s.id, name: s.name, created_at: s.inserted_at}
+  defp link(l), do: %{id: l.id, expires_at: l.expires_at, created_at: l.inserted_at}
   defp key(k), do: %{id: k.id, name: k.name, created_at: k.inserted_at}
 
   defp json(conn, status, body) do

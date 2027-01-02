@@ -3,10 +3,11 @@ const TIMEOUT_MS = 10_000;
 const LAST_RETRY_MS = 10_000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const read = (token) => { try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return {}; } };
 /** When a token ends, in ms. */
-export function endOf(token) {
-  try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000; } catch { return 0; }
-}
+export const endOf = (token) => (read(token).exp ?? 0) * 1000;
+/** The session of a watch-only link, or undefined for a person's token. The server decides what it may do. */
+export const guestOf = (token) => (read(token).kind === 'guest' ? read(token).session : undefined);
 
 export function newId() {
   const b = crypto.getRandomValues(new Uint8Array(16)); // randomUUID needs https
@@ -15,8 +16,8 @@ export function newId() {
 }
 
 /**
- * handlers: page(reply), entry(entry) -> false when one was missed, people(ids), seen(ids),
- * up(), down(), token(new token), ended(error code).
+ * handlers: page(reply), entry(entry) -> false when one was missed, people(ids, number of guests),
+ * up(), down(), full(), token(new token), ended(error code).
  */
 export class Link {
   #ws; #ref = 0; #waiting = new Map(); #closed = false; #timer;
@@ -83,6 +84,7 @@ export class Link {
     const { ok, error } = await this.ask('phx_join', { v: 1, after: this.head() });
     if (!ok) {
       this.#drop(ws);
+      if (error === 'full') this.on.full();
       return ['not_allowed', 'not_found', 'unsupported_version', 'token_expired'].includes(error) ? error : false;
     }
     if (await this.#pages(ok)) this.on.up();
@@ -94,7 +96,7 @@ export class Link {
   }
 
   async #keepAlive(ws) {
-    if (endOf(this.token) - Date.now() < 30 * 60_000) {
+    if (!guestOf(this.token) && endOf(this.token) - Date.now() < 30 * 60_000) {
       const { ok } = await this.ask('renew');
       if (ok) this.on.token((this.token = ok.token));
     } else {
@@ -127,7 +129,7 @@ export class Link {
   #onMessage(ws, [, ref, , event, payload]) {
     if (event === 'phx_reply') this.#waiting.get(ref)?.(payload.status === 'ok' ? { ok: payload.response } : { error: 'unavailable', ...payload.response });
     else if (event === 'entry') { if (this.on.entry(payload) === false) this.#catchUp(); }
-    else if (event === 'people') this.on.people(payload.people);
+    else if (event === 'people') this.on.people(payload.people, payload.guests);
     else if (event === 'phx_error' || event === 'phx_close' || event === 'closing') this.#drop(ws);
   }
 }
