@@ -17,7 +17,7 @@ git clone https://github.com/Youssef-joe/Ayno
 ./Ayno/ayno ~/my-project "Fix the failing tests"
 ```
 
-This starts a server that only your computer can reach, starts a Claude Code agent in `~/my-project`, and opens the board where you can watch it, answer it and stop it. The first time takes a few minutes, because it downloads and builds the server. [More about `./ayno`](connectors/claude-code/README.md#start).
+This starts a server that only your computer can reach, starts a Claude Code agent in `~/my-project`, and opens the board where you can watch it, answer it and stop it. The first time takes a few minutes, because it downloads about 400 MB and builds the server. [More about `./ayno`](connectors/claude-code/README.md#start).
 
 ## Architecture
 

@@ -83,7 +83,7 @@ const isFree = async (port) => (await canListen(port, '127.0.0.1')) && (await ca
 async function startServer() {
   if (spawnSync('docker', ['compose', 'version'], { stdio: 'ignore' }).status !== 0) fail('Ayno runs its server in Docker. Install it from https://docs.docker.com/get-docker');
   if (spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0) fail('Docker is installed but not running. Start it and try again.');
-  console.log('Starting the Ayno server. The first time, this downloads and builds it, which takes a few minutes.');
+  console.log('Starting the Ayno server. The first time, this downloads about 400 MB and builds it, which takes a few minutes.');
   compose('down'); // frees the port if an older one is half up
   for (let n = 0; !(await isFree(saved.port)); n++) { if (n === 50) fail('No free port found'); saved.port++; }
   save();
