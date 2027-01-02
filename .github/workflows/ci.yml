@@ -80,6 +80,31 @@ jobs:
       - run: node --test test/board/*.test.js
         timeout-minutes: 5
 
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY_BASE: a-long-value-only-used-in-this-test-a-long-value-only-used-in-this-test
+      JWT_SECRET: another-value-only-used-in-this-test
+      AYNO_API_KEY: first
+    defaults:
+      run:
+        working-directory: connectors/claude-code
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --wait --wait-timeout 180 || { docker compose logs; exit 1; }
+      - name: The app and its key work, and a second start keeps the data
+        run: |
+          sessions=http://localhost:4000/apps/ayno/agents/sessions
+          curl -sf -X POST $sessions -H "x-api-key: $AYNO_API_KEY" -H 'content-type: application/json' -d '{"name":"kept"}'
+          test "$(curl -s -o /dev/null -w '%{http_code}' $sessions -H 'x-api-key: wrong')" = 401
+          curl -sf http://localhost:4000/board | grep -q Ayno
+          docker compose down
+          export AYNO_API_KEY=second
+          docker compose up --wait --wait-timeout 60
+          curl -sf $sessions -H 'x-api-key: second' | grep kept
+      - run: docker image ls && docker compose logs server
+        if: always()
+
   go:
     runs-on: ubuntu-latest
     strategy:

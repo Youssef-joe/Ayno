@@ -1,0 +1,36 @@
+# An Ayno server for one person, reachable only from this computer. Data is kept between starts.
+# SECRET_KEY_BASE, JWT_SECRET and AYNO_API_KEY must be set.
+name: ayno
+
+services:
+  server:
+    build: ../..
+    ports: ["127.0.0.1:${AYNO_PORT:-4000}:4000"]
+    environment:
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      AYNO_APP: ayno
+      AYNO_API_KEY: ${AYNO_API_KEY:?}
+      DB_HOST: postgres
+      DB_NAME: ayno
+      DB_USER: ayno
+      DB_PASSWORD: ayno
+      REDIS_HOST: redis
+      LOG_LEVEL: warning
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  # Neither of these has a port outside this network, so the password protects nothing more
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: ayno, POSTGRES_PASSWORD: ayno }
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck: { test: pg_isready -U ayno -h 127.0.0.1, interval: 1s, retries: 60 }
+
+  redis:
+    image: redis:7-alpine
+    healthcheck: { test: redis-cli ping, interval: 1s, retries: 60 }
+
+volumes:
+  postgres:
