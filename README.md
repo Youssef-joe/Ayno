@@ -8,6 +8,17 @@ In progress: a live control layer for AI agents. The server, a [Claude Code conn
 
 > **Status: prototype.** Not ready for production, no published performance numbers, one server only, and no rate limiting yet.
 
+## Watch an agent with one command
+
+You need Docker, Node 20 or newer and [Claude Code](https://code.claude.com/docs). macOS and Linux.
+
+```bash
+git clone https://github.com/Youssef-joe/Ayno
+./Ayno/ayno ~/my-project "Fix the failing tests"
+```
+
+This starts a server that only your computer can reach, starts a Claude Code agent in `~/my-project`, and opens the board where you can watch it, answer it and stop it. The first time takes a few minutes, because it downloads and builds the server. [More about `./ayno`](connectors/claude-code/README.md#start).
+
 ## Architecture
 
 - **Elixir Gateway**: Phoenix WebSocket/HTTP server with multi-tenant channels
@@ -16,7 +27,7 @@ In progress: a live control layer for AI agents. The server, a [Claude Code conn
 - **C++ Driver**: Placeholder that sleeps instead of processing; to be removed
 - **Storage**: Postgres for tenant/API/user records, Redis for sessions/ephemeral state, optional ClickHouse analytics sink in Go processor
 
-## Quick Start
+## Run the server without Docker
 
 You need Elixir 1.17+, with PostgreSQL and Redis running.
 
@@ -92,7 +103,7 @@ Use the official [`phoenix`](https://www.npmjs.com/package/phoenix) package, as 
 
 ## Docker
 
-The Compose setup is not ready: the image does not run database migrations. Running several gateways behind a load balancer does not work either, because events are not shared between servers.
+`./ayno` uses [its own small Compose file](connectors/claude-code/compose.yml). The older `docker-compose.yml`, with several servers, is not ready. Running several gateways behind a load balancer does not work either, because events are not shared between servers.
 
 ## Examples
 
