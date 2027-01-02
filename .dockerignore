@@ -1,0 +1,7 @@
+# Only what the Dockerfile copies. Above all, no .env files
+*
+!mix.exs
+!mix.lock
+!config
+!lib
+!priv
