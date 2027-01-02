@@ -1,0 +1,13 @@
+#!/bin/sh
+# Starts Ayno with a Claude Code agent: ./ayno [folder] [task]. See connectors/claude-code/README.md
+set -e
+self=$0
+while [ -L "$self" ]; do # so that a link to this file works too
+  link=$(readlink "$self")
+  case $link in /*) self=$link ;; *) self=$(dirname "$self")/$link ;; esac
+done
+connector=$(cd "$(dirname "$self")" && pwd)/connectors/claude-code
+command -v node >/dev/null || { echo "Ayno needs Node.js 20 or newer: https://nodejs.org" >&2; exit 1; }
+# The SDK's own copy of Claude Code is left out: it is 318 MB, and yours is used
+[ -d "$connector/node_modules/ws" ] || (cd "$connector" && echo "Getting the connector's packages" && npm ci --omit=optional --no-audit --no-fund --loglevel=error)
+exec node "$connector/start.js" "$@"

@@ -77,8 +77,8 @@ jobs:
       - run: npm run test:server
         timeout-minutes: 5
         working-directory: connectors/claude-code
-      - run: node --test test/board/*.test.js
-        timeout-minutes: 5
+      - run: node --test --test-concurrency=1 test/board/*.test.js
+        timeout-minutes: 6
 
   docker:
     runs-on: ubuntu-latest
@@ -102,8 +102,15 @@ jobs:
           export AYNO_API_KEY=second
           docker compose up --wait --wait-timeout 60
           curl -sf $sessions -H 'x-api-key: second' | grep kept
-      - run: docker image ls && docker compose logs server
-        if: always()
+          docker compose down
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: ./ayno does all of it with one command
+        run: ./ayno --help && WITH_DOCKER=1 node --test test/board/start.test.js
+        timeout-minutes: 12
+        working-directory: .
+      - run: docker image ls
 
   go:
     runs-on: ubuntu-latest

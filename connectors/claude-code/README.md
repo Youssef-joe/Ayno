@@ -6,6 +6,22 @@ It only connects outwards and opens no port. People watch and send commands on t
 
 ## Start
 
+From the main folder, with Docker running:
+
+```bash
+./ayno ~/my-project "Fix the failing tests"   # or without a task, and give it one on the board
+./ayno link ~/my-project                      # a new sign-in link, they last an hour
+./ayno stop                                   # stops the server and keeps the sessions
+```
+
+- It starts Ayno, Postgres and Redis in Docker, reachable only from your computer, on port 4000 or the next free one.
+- The agent works in that folder itself, like `claude` would. Its permission questions come to the board.
+- Each folder keeps its own board. One agent per folder; `--name` and `--model` change the agent.
+- Keys are kept in `~/.ayno`, readable only by you. The agent runs as you, so if you allow it to read that folder, it could approve its own requests.
+- To use a server that already runs, set `AYNO_URL`, `AYNO_APP` and `AYNO_API_KEY`.
+
+## Start several agents, or use your own config
+
 You need Node 20 or newer, Claude Code, and an Ayno server with a session and a connector key. [Agent sessions](../../docs/agent-sessions.md) shows how to make both.
 
 ```bash
