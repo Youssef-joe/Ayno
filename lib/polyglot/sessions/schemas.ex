@@ -26,6 +26,21 @@ defmodule Polyglot.Sessions.ConnectorKey do
   end
 end
 
+defmodule Polyglot.Sessions.WatchLink do
+  @moduledoc "Lets anyone who has the link watch one session until it expires or is turned off."
+  use Ecto.Schema
+
+  @primary_key {:id, Ecto.UUID, autogenerate: true}
+  @timestamps_opts [type: :utc_datetime_usec]
+  schema "watch_links" do
+    field :app_id, :string
+    field :session_id, Ecto.UUID
+    field :expires_at, :utc_datetime
+    field :revoked_at, :utc_datetime_usec
+    timestamps()
+  end
+end
+
 defmodule Polyglot.Sessions.Agent do
   @moduledoc "The current state of an agent. Always written together with the log entry that changed it."
   use Ecto.Schema

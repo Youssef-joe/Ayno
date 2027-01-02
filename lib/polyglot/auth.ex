@@ -4,16 +4,16 @@ defmodule Polyglot.Auth do
   @token_ttl 3600
   @legacy_token_prefix "valid_token_"
 
-  @doc "Checks a person's token. Connector tokens are refused, so they only work on /agents."
+  @doc "Checks a person's token. Connectors' and guests' are refused, so those only work on /agents."
   def verify_token(token, app_id) do
     case verify_claims(token, app_id) do
-      {:ok, %{"kind" => "connector"}} -> {:error, :invalid_token}
+      {:ok, %{"kind" => _}} -> {:error, :invalid_token}
       {:ok, claims} -> {:ok, claims["sub"]}
       error -> error
     end
   end
 
-  @doc "Checks a person's or a connector's token and returns its claims."
+  @doc "Checks a person's, a connector's or a guest's token and returns its claims."
   def verify_claims(token, app_id)
       when is_binary(token) and is_binary(app_id) and app_id != "" do
     case decode_token(token, app_id) do
@@ -24,7 +24,7 @@ defmodule Polyglot.Auth do
              :ok <- maybe_validate_tenant(app_id),
              :ok <- validate_subject(claims, app_id),
              :ok <- validate_session(app_id, user_id, claims) do
-          if claims["kind"] != "connector",
+          if !claims["kind"],
             do: Polyglot.Operational.touch_user_last_seen(app_id, user_id)
 
           {:ok, claims}
@@ -90,6 +90,20 @@ defmodule Polyglot.Auth do
   @doc "Creates a token that can only report on agents."
   def generate_connector_token(connector_id, app_id),
     do: issue(connector_id, app_id, %{"kind" => "connector"})
+
+  @doc "The token in a watch-only link. It works as long as the link does, and can't be renewed."
+  def generate_watch_token(%Polyglot.Sessions.WatchLink{} = link) do
+    claims = %{
+      "sub" => link.id,
+      "app_id" => link.app_id,
+      "kind" => "guest",
+      "session" => link.session_id,
+      "exp" => DateTime.to_unix(link.expires_at),
+      "iat" => System.system_time(:second)
+    }
+
+    Joken.Signer.sign(claims, signer())
+  end
 
   def token_ttl, do: @token_ttl
 
@@ -185,6 +199,9 @@ defmodule Polyglot.Auth do
   defp validate_subject(%{"kind" => "connector", "sub" => id}, app_id) do
     if Polyglot.Sessions.connector_by_id(app_id, id), do: :ok, else: {:error, :key_revoked}
   end
+
+  # The link itself is checked when its guest joins, so the board can say that it was turned off
+  defp validate_subject(%{"kind" => "guest"}, _app_id), do: :ok
 
   defp validate_subject(claims, app_id), do: maybe_validate_user_record(app_id, claims["sub"])
 

@@ -6,7 +6,7 @@ defmodule Polyglot.Sessions do
 
   alias Polyglot.Operational.{APIKey, UserRecord}
   alias Polyglot.Repo
-  alias Polyglot.Sessions.{ConnectorKey, Entry, Server, Session}
+  alias Polyglot.Sessions.{ConnectorKey, Entry, Server, Session, WatchLink}
 
   @page 500
   # Strongest first
@@ -125,9 +125,48 @@ defmodule Polyglot.Sessions do
 
   defp active_key(query), do: Repo.one(from k in query, where: is_nil(k.revoked_at))
 
+  # Watch-only links. Whoever has one sees everything in its session and can't send anything.
+
+  @link_seconds 60..(7 * 24 * 3600)
+
+  def create_watch_link(app_id, session_id, seconds) when seconds in @link_seconds do
+    with {:ok, session} <- fetch(Session, app_id, session_id) do
+      expires_at = DateTime.add(DateTime.utc_now(:second), seconds)
+      {:ok, Repo.insert!(%WatchLink{app_id: app_id, session_id: session.id, expires_at: expires_at})}
+    end
+  end
+
+  def create_watch_link(_, _, _), do: {:error, "invalid"}
+
+  def list_watch_links(app_id, session_id) do
+    with {:ok, session} <- fetch(Session, app_id, session_id),
+         do: {:ok, Repo.all(from l in working_links(), where: l.session_id == ^session.id, order_by: l.inserted_at)}
+  end
+
+  def revoke_watch_link(app_id, id) do
+    with {:ok, link} <- fetch(WatchLink, app_id, id) do
+      Repo.update!(Ecto.Changeset.change(link, revoked_at: DateTime.utc_now()))
+      disconnect(app_id, {:guest, link.id})
+      :ok
+    end
+  end
+
+  @doc "Whether this link still opens this session."
+  def watch_link?(app_id, id, session_id) do
+    with {:ok, id} <- Ecto.UUID.cast(id), {:ok, session_id} <- Ecto.UUID.cast(session_id) do
+      Repo.exists?(from l in working_links(), where: l.id == ^id and l.app_id == ^app_id and l.session_id == ^session_id)
+    else
+      _ -> false
+    end
+  end
+
+  defp working_links,
+    do: from(l in WatchLink, where: is_nil(l.revoked_at) and l.expires_at > ^DateTime.utc_now())
+
   # Live
 
-  def watch(app_id, id, pid, user_id), do: call(app_id, id, {:watch, pid, user_id})
+  @doc "`who` is a user id, or `:guest` for someone with a watch-only link."
+  def watch(app_id, id, pid, who), do: call(app_id, id, {:watch, pid, who})
   def connect(app_id, id, pid, key), do: call(app_id, id, {:connect, pid, key})
   def snapshot(server), do: safe_call(server, :snapshot)
   def push_events(server, pid, events), do: safe_call(server, {:events, pid, events})

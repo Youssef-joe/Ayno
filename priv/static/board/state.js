@@ -21,13 +21,15 @@ export class Session {
   agents = new Map(); // id -> fields from the server plus: log, last, question
   commands = new Map(); // id -> { id, type, data, by, at, states: Map(agent id -> { state, reason, by, at }) }
   people = [];
+  guests = 0; // people with a watch-only link
   you = { id: '', role: 'viewer' };
 
   get canCommand() { return this.you.role !== 'viewer'; }
 
   /** A reply to joining or catching up: the agents as they are now, and history to show. */
-  page({ agents, people, you, entries, head }) {
+  page({ agents, people, guests = 0, you, entries, head }) {
     this.people = people;
+    this.guests = guests;
     this.you = you;
     for (const entry of entries) if (entry.seq === this.head + 1) this.#read(entry);
     if (this.head === head) for (const agent of agents) Object.assign(this.#agent(agent.id), agent);

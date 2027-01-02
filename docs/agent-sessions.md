@@ -11,6 +11,9 @@ All paths start with `/apps/:app_id/agents`. Your backend sends its `X-API-Key` 
 | `GET /sessions` | | viewer |
 | `POST /sessions` | `name` | operator |
 | `DELETE /sessions/:id` | | owner. Deletes its log too |
+| `GET /sessions/:id/watch-links` | | owner. Only links that still work |
+| `POST /sessions/:id/watch-links` | `expires_in`: seconds, from 60 to 604800 | owner. Shows the token once |
+| `DELETE /watch-links/:id` | | owner. Closes its guests' connections |
 | `GET /members` | | owner |
 | `PUT /members/:user_id` | `role`: `viewer`, `operator` or `owner` | owner |
 | `DELETE /members/:user_id` | | owner. Closes their connections |
@@ -19,7 +22,7 @@ All paths start with `/apps/:app_id/agents`. Your backend sends its `X-API-Key` 
 | `DELETE /connector-keys/:id` | | owner. Closes its connections |
 | `POST /connector-tokens` | | `X-Connector-Key` header |
 
-Names can be up to 64 characters. User tokens come from `POST /apps/:app_id/tokens`. Both kinds of token last one hour.
+Names can be up to 64 characters. User tokens come from `POST /apps/:app_id/tokens`. User and connector tokens last one hour. A watch-only link is `/board#app=<app>&token=<its token>`.
 
 ## Try it
 

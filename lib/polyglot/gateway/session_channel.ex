@@ -1,5 +1,5 @@
 defmodule Polyglot.Gateway.SessionChannel do
-  @moduledoc "One person or connector in one session. The messages are described in docs/protocol.md."
+  @moduledoc "One person, guest or connector in one session. The messages are described in docs/protocol.md."
   use Phoenix.Channel
 
   alias Polyglot.{Auth, Sessions}
@@ -18,23 +18,6 @@ defmodule Polyglot.Gateway.SessionChannel do
     {:error, Map.put(reason, :supported, [@version])}
   end
 
-  defp join_as({:person, user_id}, id, params, socket) do
-    app_id = socket.assigns.app_id
-    after_seq = Map.get(params, "after", 0)
-
-    role = Sessions.role(app_id, user_id)
-
-    with {:role, true} <- {:role, Sessions.allows?(role, "viewer")},
-         {:after, true} <- {:after, is_integer(after_seq) and after_seq >= 0},
-         {:ok, server, snapshot} <- Sessions.watch(app_id, id, self(), user_id) do
-      {:ok, page(id, after_seq, snapshot, user_id, role), joined(socket, server, id)}
-    else
-      {:role, _} -> error("not_allowed", "you are not a member of this workspace")
-      {:after, _} -> error("invalid", "after must be a number, 0 or higher")
-      {:error, code} -> error(code)
-    end
-  end
-
   defp join_as({:connector, key_id}, id, _params, socket) do
     app_id = socket.assigns.app_id
 
@@ -47,23 +30,47 @@ defmodule Polyglot.Gateway.SessionChannel do
     end
   end
 
+  defp join_as({kind, name}, id, params, socket) do
+    after_seq = Map.get(params, "after", 0)
+    who = if kind == :guest, do: :guest, else: name
+
+    with %{} = you <- you(socket, id),
+         {:after, true} <- {:after, is_integer(after_seq) and after_seq >= 0},
+         {:ok, server, snapshot} <- Sessions.watch(socket.assigns.app_id, id, self(), who) do
+      {:ok, page(id, after_seq, snapshot, you), joined(socket, server, id)}
+    else
+      nil -> error("not_allowed", "you are not a member of this workspace, or the link was turned off")
+      {:after, _} -> error("invalid", "after must be a number, 0 or higher")
+      {:error, code} -> error(code)
+    end
+  end
+
   defp joined(socket, server, id) do
     Process.monitor(server)
     socket |> assign(server: server, session_id: id) |> expire_later()
   end
 
-  # People
+  # Who is asking and what they may do now, or nil if they may not watch
+  defp you(%{assigns: %{who: {:person, user_id}, app_id: app_id}}, _session_id) do
+    role = Sessions.role(app_id, user_id)
+    if Sessions.allows?(role, "viewer"), do: %{id: user_id, role: role}
+  end
 
-  def handle_in("catch_up", %{"after" => after_seq}, %{assigns: %{who: {:person, user_id}}} = socket)
-      when is_integer(after_seq) and after_seq >= 0 do
-    role = Sessions.role(socket.assigns.app_id, user_id)
+  defp you(%{assigns: %{who: {:guest, link_id}, app_id: app_id, exp: exp}}, session_id) do
+    if Sessions.watch_link?(app_id, link_id, session_id),
+      do: %{id: "guest", role: "viewer", guest: true, until: DateTime.from_unix!(exp)}
+  end
 
+  # People and guests
+
+  def handle_in("catch_up", %{"after" => after_seq}, %{assigns: %{who: {kind, _}, session_id: id}} = socket)
+      when kind in [:person, :guest] and is_integer(after_seq) and after_seq >= 0 do
     reply =
-      with true <- Sessions.allows?(role, "viewer"),
+      with %{} = you <- you(socket, id),
            {:ok, snapshot} <- Sessions.snapshot(socket.assigns.server) do
-        {:ok, page(socket.assigns.session_id, after_seq, snapshot, user_id, role)}
+        {:ok, page(id, after_seq, snapshot, you)}
       else
-        false -> error("not_allowed")
+        nil -> error("not_allowed")
         {:error, code} -> error(code)
       end
 
@@ -73,6 +80,10 @@ defmodule Polyglot.Gateway.SessionChannel do
   def handle_in("command", raw, %{assigns: %{who: {:person, user_id}} = assigns} = socket) do
     {:reply, result(Sessions.command(assigns.server, assigns.app_id, user_id, raw)), socket}
   end
+
+  # Not even logged: a guest has no name, and anyone could fill the log
+  def handle_in(name, _, %{assigns: %{who: {:guest, _}}} = socket) when name in ~w(command renew),
+    do: {:reply, error("not_allowed", "this link is for watching only"), socket}
 
   # Connectors
 
@@ -144,9 +155,8 @@ defmodule Polyglot.Gateway.SessionChannel do
   defp expires_in(socket), do: socket.assigns.exp - System.system_time(:second)
 
   # `agents` is the state at `head`. Entries up to `head` are history.
-  defp page(session_id, after_seq, snapshot, user_id, role) do
+  defp page(session_id, after_seq, snapshot, you) do
     {entries, more} = Sessions.page(session_id, after_seq, snapshot.head)
-    you = %{id: user_id, role: role}
     Map.merge(snapshot, %{v: @version, entries: entries, more: more, you: you})
   end
 
